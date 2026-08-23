@@ -23,12 +23,13 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | **Calibration under selective labels** | `uv run netlift calibration` |
 | **F3: EV vs a tuned risk threshold** | `uv run netlift decide --margin-rate 0.10` |
 | **Address scorer + the gate it failed** | `uv run netlift address` |
+| Score addresses, graded against ground truth | `uv run netlift score-addresses --n 300` |
 | **End-to-end: webhook -> decision -> action** | `uv run netlift demo` |
 | **P2: uplift vs propensity targeting (failed gate)** | `uv run netlift uplift` |
 | Precompute every dashboard number | `uv run netlift build-artifacts` |
 | **Serve the dashboard** | `uv run netlift serve --port 8123` |
 | Estimators at a different exploration rate | `uv run netlift estimators --epsilon 0.05` |
-| Full test suite (148 tests, ~6 min) | `uv run pytest` |
+| Full test suite (157 tests, ~6 min) | `uv run pytest` |
 | Slow tests (full-scale populations) | `uv run pytest -m slow` |
 
 ## Scheduled

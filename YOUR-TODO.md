@@ -57,7 +57,16 @@ setup by a dataclass repr (my bug — now fixed, secrets render as `<set>` and a
 Test key, so the blast radius is nil, but rotate it anyway:
 Dashboard → Account & Settings → API Keys → regenerate, then update `.env`.
 
-### 5. `ANTHROPIC_API_KEY` → `.env` *(still open, still optional)*
+### 5. ~~`ANTHROPIC_API_KEY`~~ — **decided against, 2026-09-05**
+You chose not to add one. Nothing is blocked by this:
+
+- The README states plainly that the address scorer ran on its deterministic fallback.
+- The Claude *integration* is now tested with a stubbed client — parsing, clamping, tag filtering,
+  caching and disk round-trip — so the success path is no longer unexecuted code.
+- It changes no conclusion. The scorer failed its gate on **value**, and that stands either way.
+
+If you ever change your mind: add the key and run `uv run netlift score-addresses --n 300`. It adds
+a Claude column beside the heuristic and populates the cache.
 Then run `uv run netlift address` once. It populates the address cache, so the LLM path becomes
 demonstrable *and* reproducible from the committed cache. Same caveat removal as above.
 

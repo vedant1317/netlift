@@ -101,11 +101,26 @@ Decision value, five worlds: **+₹508 ± 1,931 (0.3σ)**. Noise.
 explainability. Full reasoning and the sensitivity table:
 [ADR-0007](../adr/0007-drop-address-features-from-the-model.md).
 
-## Not yet proven against the live API
+## Not proven against the live API — but the success path is tested
 
-There is no `ANTHROPIC_API_KEY` in this environment, so **every measured number above came from the
-deterministic fallback.** The LLM path is implemented, cached, and unit-tested against injected
-failures — and has never run against Claude. Stated in the README, not buried here.
+There is no `ANTHROPIC_API_KEY` in this environment and there will not be one, so **every measured
+number above came from the deterministic fallback.**
+
+Until 2026-09-05 the LLM path was only tested against *injected failures* — every test proved it
+falls back. Nothing proved that a well-formed Claude response is parsed, clamped, filtered and
+cached correctly, which meant the entire success path was **unexecuted code in a shipped repo**.
+
+It is now exercised with a stubbed client. Five tests cover: parsing a well-formed response; the
+request shape (correct model, structured output, `cache_control` on the system prompt since it is
+identical for every address); clamping a deliverability outside [0,1]; filtering defect tags outside
+the taxonomy; cache hits avoiding a second call; and a cache round-trip to disk still reporting
+`source="llm"` rather than degrading to the heuristic.
+
+That proves the integration is correct **given** a well-formed response. It does not prove Claude
+returns good assessments on real Indian addresses — nothing here can, and the README says so.
+
+`uv run netlift score-addresses` grades whichever scorer is available against the simulator's defect
+flags, and adds a Claude column if a key ever appears.
 
 ## Edge cases
 

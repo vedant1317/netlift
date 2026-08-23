@@ -15,6 +15,7 @@ from netlift.llm.address import (
     ADDRESS_FEATURES,
     CITY_PIN_PREFIX,
     DEFECT_TAGS,
+    MODEL,
     PROMPT_VERSION,
     LLMAddressScorer,
     _cache_key,
@@ -173,3 +174,117 @@ def test_address_features_are_not_in_the_risk_model() -> None:
 
 def test_defect_tags_match_the_simulator_taxonomy() -> None:
     assert set(DEFECT_TAGS) == set(ADDRESS_DEFECTS)
+
+
+# --- the Claude success path, exercised without a key ---------------------------------------
+#
+# Until now the LLM path was only tested against INJECTED FAILURES -- every test proved it falls
+# back. Nothing proved that a well-formed response is parsed, clamped, filtered and cached
+# correctly, which meant the entire success path was unexecuted code in a shipped repo. There is
+# no API key in this environment and there will not be one, so it is stubbed.
+
+
+class _StubResponse:
+    def __init__(self, parsed):
+        self.parsed_output = parsed
+
+
+class _StubParsed:
+    def __init__(self, **kwargs):
+        self.__dict__.update(kwargs)
+
+
+class _StubClient:
+    """Records what it was called with, and returns a canned parse result."""
+
+    def __init__(self, parsed):
+        self._parsed = parsed
+        self.calls: list[dict] = []
+        self.messages = self
+
+    def parse(self, **kwargs):
+        self.calls.append(kwargs)
+        return _StubResponse(self._parsed)
+
+
+def _stub_scorer(monkeypatch, tmp_path, **fields):
+    defaults = dict(
+        deliverability=0.42,
+        defects=["missing_house_no", "landmark_only"],
+        has_house_number=False,
+        has_street=False,
+        landmark_only=True,
+    )
+    defaults.update(fields)
+    scorer = LLMAddressScorer(cache_path=tmp_path / "cache.json", enabled=True)
+    client = _StubClient(_StubParsed(**defaults))
+    monkeypatch.setattr(scorer, "_get_client", lambda: client)
+    return scorer, client
+
+
+def test_llm_success_path_parses_a_well_formed_response(monkeypatch, tmp_path) -> None:
+    scorer, client = _stub_scorer(monkeypatch, tmp_path)
+    result = scorer.assess("Krishna Towers, opp bus depot, Andheri East, Mumbai - 400069")
+
+    assert result.source == "llm"
+    assert result.deliverability == 0.42
+    assert set(result.defects) == {"missing_house_no", "landmark_only"}
+    assert result.landmark_only is True
+    assert scorer.llm_calls == 1 and scorer.fallbacks == 0
+
+
+def test_llm_request_uses_the_documented_shape(monkeypatch, tmp_path) -> None:
+    """Guards the call itself: right model, structured output, and a cached system prompt."""
+    scorer, client = _stub_scorer(monkeypatch, tmp_path)
+    scorer.assess("Flat 2, Some Building, MG Road, Mumbai - 400001")
+
+    call = client.calls[0]
+    assert call["model"] == MODEL
+    assert call["output_format"] is not None
+    # The system prompt is identical for every address, so it must be cached.
+    assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
+    assert call["messages"][0]["role"] == "user"
+
+
+def test_llm_output_is_clamped_and_filtered(monkeypatch, tmp_path) -> None:
+    """A model can return anything. Values are bounded and tags whitelisted at the boundary."""
+    scorer, _ = _stub_scorer(
+        monkeypatch,
+        tmp_path,
+        deliverability=1.8,
+        defects=["missing_house_no", "haunted", "smells_bad"],
+    )
+    result = scorer.assess("somewhere")
+    assert result.deliverability == 1.0
+    assert set(result.defects) == {"missing_house_no"}
+
+    scorer2, _ = _stub_scorer(monkeypatch, tmp_path, deliverability=-3.0)
+    assert scorer2.assess("elsewhere else").deliverability == 0.0
+
+
+def test_a_second_call_is_served_from_cache(monkeypatch, tmp_path) -> None:
+    """Results are cached by address hash, so a pitch figure stays reproducible and costs once."""
+    scorer, client = _stub_scorer(monkeypatch, tmp_path)
+    text = "Flat 9, Ganga Nivas, Market Road, Kothrud, Pune - 411038"
+    first = scorer.assess(text)
+    second = scorer.assess(text)
+
+    assert len(client.calls) == 1
+    assert scorer.llm_calls == 1
+    assert second.deliverability == first.deliverability
+    assert second.defects == first.defects
+    assert second.source == "llm"
+
+
+def test_cache_survives_a_round_trip_to_disk(monkeypatch, tmp_path) -> None:
+    scorer, client = _stub_scorer(monkeypatch, tmp_path)
+    text = "13/5, Silver Oak Society, Link Road, Salt Lake, Kolkata - 700064"
+    original = scorer.assess(text)
+    scorer.save_cache()
+
+    reloaded = LLMAddressScorer(cache_path=tmp_path / "cache.json", enabled=False)
+    from_disk = reloaded.assess(text)
+    assert from_disk.source == "llm", "a cached result must not degrade to the heuristic"
+    assert from_disk.deliverability == original.deliverability
+    assert set(from_disk.defects) == set(original.defects)
+    assert reloaded.fallbacks == 0
