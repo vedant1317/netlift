@@ -195,3 +195,75 @@ does.
 quoting them as findings. The failure mode is not making an assumption — it is forgetting you did.
 Three tests now enforce the corrected framing: `test_dashboard_metric_is_invariant_to_margin`,
 `test_false_positives_are_not_a_model_quality_problem`, and `test_replica_scorer_is_a_fair_strawman`.
+
+---
+
+## 2026-08-26 · Day 4
+
+### The estimator was answering a slightly different question than the oracle
+
+**What broke.** With the estimators built, I swept the exploration rate to check that more
+exploration means tighter intervals. It did. But the highest-exploration run stopped covering the
+truth:
+
+```
+ eps   effective n      DR net       CI width   covers?
+  2%           246  -1,332,191      1,049,197      True
+  5%           555  -1,624,684        577,309      True
+ 10%          1107  -1,455,464        362,404      True
+ 20%          2210  -1,249,136        237,794     False
+```
+
+The wrong direction. More data should not make an unbiased estimator wrong.
+
+**What I thought was wrong.** That the doubly-robust estimator was inheriting bias from its outcome
+model, and that at high ε the IPS correction term was somehow being overwhelmed. I started reading
+the DR implementation looking for a sign error in the residual correction.
+
+**What was actually wrong.** Nothing in the estimator. The bias was in what I was comparing it
+*to*.
+
+The pattern gave it away: the error grows monotonically with ε, and the ratio looked suspiciously
+like `1 − ε`. Under an exploring policy, the number of orders **actually blocked** is
+`|W|·(1−ε)`, while the number the base policy **would block** is `|W|`. My `estimated_ledger`
+scaled its per-order estimate by the first; the oracle ledger scaled by the second.
+
+So at ε = 20% the estimate was low by almost exactly 20%, and at ε = 2% by almost exactly 2% —
+which is why the bug hid at the small ε values I had been testing with, and only surfaced when I
+pushed exploration up.
+
+Both quantities are meaningful. "What did my exploring policy cost me?" and "what is my blocking
+policy actually worth?" are different questions. But only the second is the one a merchant is
+asking, and only the second is what the oracle computes.
+
+**How I got out.** Scaled by `would_block` rather than `action == "block"`, and wrote the estimand
+into the `EstimatedLedger` docstring in the imperative — *this evaluates the base policy, not the
+policy that generated the log* — because the code cannot tell you which question it is answering
+and the two differ by a term that looks like noise until it doesn't.
+
+After the fix, all four exploration rates cover, and the error shrinks monotonically as it should:
+
+```
+ eps   effective n      DR net       truth      error   covers?
+  2%           246  -1,363,190  -1,480,579      +7.9%      True
+  5%           555  -1,712,544  -1,480,579     -15.7%      True
+ 10%          1107  -1,621,379  -1,480,579      -9.5%      True
+ 20%          2210  -1,569,837  -1,480,579      -6.0%      True
+```
+
+**What it actually changed.** This is the second time in four days that a bug turned out to be a
+mismatch between two things I believed were the same quantity — Day 2 was calibration fitted to one
+sample and applied to another, this is an estimand defined one way and compared against another.
+Neither was a coding error in any useful sense. Both were me being imprecise about *what the number
+means* and letting the code inherit the imprecision.
+
+It also produced an honest limitation I would not otherwise have measured. Estimating a **rate** is
+much easier than estimating a **rupee total**: order value is lognormal, so `V(ship)` is
+heavy-tailed and its IPS estimate is far noisier. At ε = 10% the false-positive rate lands within
+0.1 points of truth while the net rupee figure still carries a ±14% interval. That is now asserted
+by `test_rates_are_easier_to_estimate_than_rupees`, so it cannot quietly stop being true, and it
+belongs in the pitch — a merchant should be told which of these numbers to trust first.
+
+**Lesson.** When an estimator gets *worse* with more data, suspect the comparison before the
+estimator. And write the estimand down in words, next to the code, in a sentence that says which
+question is being answered — because "the ledger" is not a question, and I had two of them.

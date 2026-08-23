@@ -189,5 +189,90 @@ def incumbent(
     )
 
 
+@app.command()
+def estimators(
+    n_live: int = typer.Option(50_000, help="Orders in the live period."),
+    epsilon: float = typer.Option(0.10, help="Share of would-block orders shipped anyway."),
+    seed: int | None = typer.Option(None, help="Override NETLIFT_SEED."),
+) -> None:
+    """Score every off-policy estimator against the oracle it cannot see."""
+    from netlift.eval.estimators import ESTIMATORS, estimate_on_blocked, estimated_ledger
+    from netlift.eval.ledger import oracle_ledger
+    from netlift.scenario import build_scenario
+
+    with console.status("Building scenario and running estimators..."):
+        s = build_scenario(n_live=n_live, epsilon=epsilon, seed=seed)
+        truth = oracle_ledger(s.log_incumbent, s.live, s.cfg, "incumbent")
+        wb = s.log_exploring["would_block"].to_numpy()
+        truth_rate = float(s.live.loc[wb, "y_rto__ship_cod"].mean())
+        results = {m: estimate_on_blocked(s.log_exploring, "y_rto", m) for m in ESTIMATORS}
+
+    console.print(
+        f"[dim]Estimating the RTO rate among orders the incumbent would block, from the decision "
+        f"log alone. Exploration eps={epsilon:.0%}.[/dim]\n"
+    )
+
+    t1 = Table(title="Off-policy estimators vs ground truth")
+    t1.add_column("Method", style="cyan")
+    t1.add_column("Estimate", justify="right")
+    t1.add_column("95% CI", justify="right")
+    t1.add_column("Error", justify="right")
+    t1.add_column("Covers truth?", justify="center")
+    t1.add_row("[bold]TRUTH (oracle)[/bold]", f"[bold]{truth_rate:.4f}[/bold]", "—", "—", "—")
+    for name, e in results.items():
+        ok = e.covers(truth_rate)
+        t1.add_row(
+            name,
+            f"{e.value:.4f}",
+            f"[{e.ci_low:.4f}, {e.ci_high:.4f}]",
+            f"{e.value - truth_rate:+.4f}",
+            "[green]yes[/green]" if ok else "[red]NO[/red]",
+        )
+    console.print(t1)
+    dm, dr = results["dm"], results["dr"]
+    ratio = (dr.ci_high - dr.ci_low) / (dm.ci_high - dm.ci_low)
+    console.print(
+        f"[dim]The direct method's interval is {ratio:.0f}x narrower than doubly-robust's and "
+        f"does not contain the truth. Precise and wrong is the failure mode to watch for.[/dim]\n"
+    )
+
+    est = estimated_ledger(s.log_exploring, method="dr")
+    t2 = Table(title="The honest ledger, computed WITHOUT counterfactuals (doubly-robust)")
+    t2.add_column("", style="cyan")
+    t2.add_column("Oracle", justify="right", style="dim")
+    t2.add_column("Estimated", justify="right")
+    t2.add_column("95% CI", justify="right")
+    t2.add_row(
+        "Returns genuinely averted",
+        f"{truth.returns_averted:,}",
+        f"{est.returns_averted:,.0f}",
+        "",
+    )
+    t2.add_row(
+        "Genuine orders suppressed",
+        f"{truth.orders_suppressed:,}",
+        f"{est.orders_suppressed:,.0f}",
+        "",
+    )
+    t2.add_row(
+        "False-positive rate",
+        f"{truth.false_positive_rate:.1%}",
+        f"{est.false_positive_rate:.1%}",
+        f"[{est.fpr_ci[0]:.1%}, {est.fpr_ci[1]:.1%}]",
+    )
+    t2.add_row(
+        "Net vs shipping everything",
+        f"{truth.net_rupees:,.0f}",
+        f"{est.net_rupees:,.0f}",
+        f"[{est.net_ci[0]:,.0f}, {est.net_ci[1]:,.0f}]",
+    )
+    console.print(t2)
+    console.print(
+        f"[dim]Effective sample size {est.effective_n:.0f} from {est.n_would_block:,} would-block "
+        f"orders. Rates converge faster than rupee totals -- order value is lognormal, so V(ship) "
+        f"is heavy-tailed.[/dim]"
+    )
+
+
 if __name__ == "__main__":
     app()

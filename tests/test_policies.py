@@ -14,7 +14,7 @@ from sklearn.metrics import roc_auc_score
 from netlift.eval.ledger import false_positive_floor, margin_sensitivity, oracle_ledger
 from netlift.eval.naive import naive_blocked_count, naive_risk_weighted
 from netlift.scenario import build_scenario
-from netlift.sim.policies import LOG_COLUMNS, ShipAllPolicy
+from netlift.sim.policies import LOG_COLUMNS, LOG_CORE_COLUMNS, ShipAllPolicy
 from netlift.sim.world import ACTIONS, LATENT_COLUMNS
 
 
@@ -34,6 +34,8 @@ def test_decision_log_contains_no_potential_outcomes(scn) -> None:
     """
     for log in (scn.log_incumbent, scn.log_exploring, scn.log_ship_all):
         assert set(log.columns) == set(LOG_COLUMNS)
+        assert set(LOG_CORE_COLUMNS) <= set(log.columns)
+        # the allowlist is the guard: nothing latent can reach an estimator
         assert not (set(log.columns) & LATENT_COLUMNS)
         for action in ACTIONS:
             assert f"y_rto__{action}" not in log.columns

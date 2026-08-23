@@ -90,3 +90,35 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
   reach the estimators; it has to be added deliberately.
 - **Kept `margin_sensitivity` in `ledger.py` rather than a new module.** It is an oracle analysis
   and belongs behind the same boundary. Revisit if `ledger.py` grows past ~200 lines.
+
+---
+
+## 2026-08-26 — Day 4
+
+- **Did not implement Lakkaraju's contraction technique**, despite the build plan naming it.
+  Contraction substitutes for randomisation when none is available: it needs multiple
+  decision-makers, quasi-random case assignment, and leniency variation. A merchant running one COD
+  policy has none of the three — and this project *built* the randomisation contraction exists to
+  replace. Implementing it anyway would have been name-dropping. Reasoned out in
+  [estimators.md §5](../01-methodology/estimators.md).
+- **Implemented the direct method specifically so the demo can show it failing.** DM is what a
+  competent engineer reaches for first, and it is wrong in the most dangerous way — confidently.
+  A comparison against only good estimators would not teach anyone anything.
+- **The outcome model inside DR is fitted on shipped orders only, deliberately.** That is exactly
+  the selectively-labelled sample the project criticises. DR must be shown working *despite* a
+  biased outcome model, because a biased outcome model is what any real deployment would have.
+- **Extended the decision log with observed order features.** Production logs what it decided on,
+  and DR needs them. `LOG_COLUMNS` remains an allowlist (`LOG_CORE_COLUMNS + OBSERVED_COLUMNS`), so
+  a new simulator column still cannot reach an estimator without a deliberate edit.
+- **`risk_score` is excluded from `OUTCOME_MODEL_FEATURES`.** It is a decision artefact, not an
+  order attribute; including it would tie the estimator to one deployed policy.
+- **Leakage is checked at the source level, not behaviourally.** A leak that only fires on some code
+  path would pass a behavioural test and still invalidate every number. The test greps
+  `estimators.py` for latent column names and forbidden imports.
+- **Created `netlift/features.py` at the top level** rather than under `models/`. Both `eval/` and
+  the product path need a design matrix, and `eval/` must not depend on `models/` — the estimators
+  are meant to be independent of whichever risk model is deployed.
+- **Bootstrap intervals rather than analytic standard errors.** IPS weights make the sampling
+  distribution visibly non-normal at small ε; a symmetric interval would misrepresent it.
+- **Report effective sample size beside every estimate.** It is the number that distinguishes
+  evidence from arithmetic, and `is_trustworthy` flags anything under 30 explored orders.

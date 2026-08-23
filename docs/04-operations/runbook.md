@@ -12,7 +12,9 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | Generate + validate the simulated population | `uv run netlift simulate --n 50000` |
 | Write the population to disk | `uv run netlift simulate --n 50000 --out data/processed/pop.parquet` |
 | **Incumbent replay: dashboard metric vs truth** | `uv run netlift incumbent` |
-| Full test suite (35 tests) | `uv run pytest` |
+| **Estimators scored against the oracle** | `uv run netlift estimators` |
+| Estimators at a different exploration rate | `uv run netlift estimators --epsilon 0.05` |
+| Full test suite (51 tests) | `uv run pytest` |
 
 ## Scheduled
 

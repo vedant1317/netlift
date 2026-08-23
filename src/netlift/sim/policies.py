@@ -19,7 +19,13 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
-from netlift.sim.world import ACTIONS, ADDRESS_DEFECTS, CONTACT_ACTIONS, WorldConfig
+from netlift.sim.world import (
+    ACTIONS,
+    ADDRESS_DEFECTS,
+    CONTACT_ACTIONS,
+    OBSERVED_COLUMNS,
+    WorldConfig,
+)
 
 #: Features the incumbent scorer is allowed to use, reconstructed from Razorpay's *documented*
 #: risk reasons -- address defects, low prepaid history, high-RTO ZIP. This is their published
@@ -34,8 +40,8 @@ INCUMBENT_FEATURES: tuple[str, ...] = (
     "city_history_rto_rate",
 )
 
-#: Columns a DecisionLog may contain. Anything else risks smuggling the answer key into evaluation.
-LOG_COLUMNS: tuple[str, ...] = (
+#: What a production system records about a decision it made.
+LOG_CORE_COLUMNS: tuple[str, ...] = (
     "order_id",
     "city",
     "action",
@@ -45,10 +51,18 @@ LOG_COLUMNS: tuple[str, ...] = (
     "contact_cost",
     "risk_score",
     "would_block",
-    "order_value",
     "contribution_margin",
     "rto_cost",
 )
+
+#: Order features are logged too -- any real system stores what it decided *on*, and the
+#: doubly-robust estimator needs them to fit its outcome model. This stays an ALLOWLIST: a new
+#: simulator column cannot reach the estimators without being added here deliberately.
+LOG_COLUMNS: tuple[str, ...] = LOG_CORE_COLUMNS + OBSERVED_COLUMNS
+
+#: Features the outcome model inside DR/DM may use. Excludes `risk_score`, which is a *decision*
+#: artefact rather than an order attribute, and would tie the estimator to one deployed policy.
+OUTCOME_MODEL_FEATURES: tuple[str, ...] = OBSERVED_COLUMNS
 
 
 def add_city_history_features(df: pd.DataFrame, history: pd.DataFrame) -> pd.DataFrame:
@@ -242,11 +256,12 @@ def log_decisions(
             "y_rto": y,
             "value_realised": value,
             "contact_cost": contact,
-            "order_value": df["order_value"].to_numpy(),
             "contribution_margin": df["contribution_margin"].to_numpy(),
             "rto_cost": df["rto_cost"].to_numpy(),
         }
     )
+    for col in OBSERVED_COLUMNS:
+        log[col] = df[col].to_numpy()
     if isinstance(policy, IncumbentPolicy | ExploringPolicy):
         base = policy if isinstance(policy, IncumbentPolicy) else policy.base
         log["risk_score"] = base.risk_score(df)
