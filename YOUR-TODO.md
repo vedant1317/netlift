@@ -3,18 +3,19 @@
 Everything else is done or in progress. Nothing here blocks the build — the whole project runs,
 tests, and demos with no credentials at all. These are the things I cannot do for you.
 
-Last updated: 2026-09-05 — Razorpay is live; build complete
+Last updated: 2026-09-05 — key rotated, Razorpay live, build complete
 
 ---
 
 ## 🔴 Must happen before submission
 
-### 1. Create the public GitHub repo and push
-The repo URL is a **submission field**. Currently local-only at `~/Developer/netlift`, 14 commits.
+### 1. ✅ ~~Create the public GitHub repo~~ — DONE
+[github.com/vedant1317/netlift](https://github.com/vedant1317/netlift)
+
+**Push the latest work** — several commits have landed since:
 
 ```bash
-cd ~/Developer/netlift
-gh repo create netlift --public --source=. --remote=origin --push
+cd ~/Developer/netlift && git push
 ```
 
 ### 2. Record the 5-minute pitch video
@@ -52,10 +53,11 @@ signature verification is real HMAC either way and is worth saying.
 ### 4. ✅ ~~Razorpay test-mode API keys~~ — DONE 2026-09-05
 Live and verified. `create_order` and `create_payment_link` make genuine test-mode calls.
 
-**One thing outstanding:** rotate the key you first pasted. It was printed in plain text during
-setup by a dataclass repr (my bug — now fixed, secrets render as `<set>` and a test enforces it).
-Test key, so the blast radius is nil, but rotate it anyway:
-Dashboard → Account & Settings → API Keys → regenerate, then update `.env`.
+**Key rotated 2026-09-05** and verified — the new pair authenticates and the exposed one is out of
+`.env`. Worth a glance in the dashboard that only one test key is listed.
+
+*(The original leak was mine: `RazorpayConfig` used the default dataclass repr, which printed the
+secret in full. Fixed — secrets now render as `<set>`, with two tests enforcing it.)*
 
 ### 5. ~~`ANTHROPIC_API_KEY`~~ — **decided against, 2026-09-05**
 You chose not to add one. Nothing is blocked by this:
