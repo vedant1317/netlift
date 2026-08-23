@@ -328,3 +328,91 @@ gap between them is invisible from the inside — the weaker version passes all 
 thing that surfaced it was writing the falsification section, i.e. actively trying to prove myself
 wrong. Three days of confirmation would not have found it. Front-load the falsification attempt
 next time, rather than treating it as a write-up step.
+
+---
+
+## 2026-08-28 · Day 6
+
+### I wrote an ADR in the morning and superseded it in the afternoon
+
+**What broke.** Day 1 flagged open question Q5 as "the most likely place this project is quietly
+wrong": isotonic calibration fitted on shipped-only data is calibrated for shipped orders, which is
+not the population the policy decides over. Day 6 opened by testing it.
+
+Q5 was real, and worse than I expected:
+
+```
+ECE on held-out naturally-shipped orders (the model's own test set)   0.0068
+ECE on the exploration arm (unbiased sample of the blocked region)    0.1077
+```
+
+A model that looks essentially perfectly calibrated on its own test set is 16× worse where it makes
+decisions, under-predicting risk by ~8 points in every decile. I measured four ways of fixing it,
+ranked them by decision regret against an oracle, wrote [ADR-0004](../02-architecture/adr/0004-calibrate-on-the-ips-weighted-union.md)
+choosing IPS-weighted isotonic, and started implementing.
+
+Then the implementation disagreed with its own ADR. On a clean held-out split, calibration made
+every ECE figure *worse* while halving the bias.
+
+**What I thought was wrong.** That my implementation had drifted from what the ADR measured — the
+ADR trained on naturally-shipped orders, the code trained on all shipped. I rewrote the comparison
+against the actual shipped code expecting the discrepancy to vanish.
+
+It got worse. **Uncalibrated had the lowest regret**, in both training configurations.
+
+**What was actually wrong.** ADR-0004 compared calibration methods against each other and **never
+tested the null hypothesis.** It had no "don't calibrate" row. I had taken
+[`causal-framing.md`](../01-methodology/causal-framing.md)'s line — *calibration is a precondition,
+not a refinement* — as settled, so the only question I thought I had was *which* calibrator.
+
+Across five independent worlds:
+
+| Method | Mean regret | Blocked-region bias |
+|---|---:|---:|
+| **Uncalibrated** | **−₹79,576** ± 14,596 | −0.0816 |
+| Isotonic on natural | −₹106,469 ± 15,722 | −0.0453 |
+| Isotonic, IPS-weighted (ADR-0004's pick) | −₹112,051 ± 15,679 | −0.0289 |
+| Platt, IPS-weighted | −₹103,815 ± 12,909 | −0.0314 |
+
+Every method reduces bias and increases regret. Uncalibrated beats ADR-0004's choice by
+₹32,475 ± 11,246 — 2.9σ, not split noise.
+
+**How I got out.** Tested two mechanisms and rejected both. *Resolution loss from isotonic's step
+function?* No — Platt produces 16,784 distinct values against isotonic's 65 and still loses.
+*Variance in the correction from a thin exploration arm?* No — the penalty survives at ε=90% with
+6,863 explored orders.
+
+The answer came from splitting by **true** `p(RTO)`, so the regions don't depend on the method being
+tested:
+
+| Region (by true p) | ECE uncalibrated | ECE calibrated |
+|---|---:|---:|
+| Bulk (low risk) | 0.0588 | 0.0595 |
+| **Near the decision threshold** | **0.0449** | **0.0713** |
+| Tail (high risk) | 0.1753 | 0.1524 |
+
+Decision agreement with the oracle, among near-threshold orders: **84.8% → 79.6%**.
+
+**Calibration fixes the region where the bias is, and damages the region where the decision is.**
+The selection bias lives in the tail, because the tail is what the incumbent blocked. But an EV rule
+fires where `p` crosses break-even — around 0.30 at a 10% margin, which is in the bulk. IPS
+weighting drags the fit toward the tail and pays for it in the bulk.
+
+Wrote [ADR-0005](../02-architecture/adr/0005-do-not-recalibrate-report-the-decision-band.md)
+superseding ADR-0004, and marked ADR-0004 superseded rather than editing it — the record of what I
+believed at 11am is the point of having ADRs at all.
+
+**What it actually changed.** The project gained its second transferable finding, and it rhymes with
+the first: **ECE is the wrong target for a decision system.** An aggregate calibration score
+averages over the region that matters, exactly as "cost saved" averages over the orders it never
+observed. I have now caught the same failure mode twice — once in the incumbent's metric, once in my
+own choice of model metric. The second one was wearing a respectable statistical costume and I
+walked straight into it.
+
+`ece_decision_band` now sits beside the regional figures, and `CalibrationReport` has a test
+asserting it has no scalar `ece` field, so nobody can reintroduce a single quotable number.
+
+**Lesson.** Three days ago I learned to front-load falsification. I front-loaded it against the
+*incumbent's* claim and not against my own design assumption. "Which of these four?" is not a
+question, it is four answers with the real question — "any of these?" — already assumed away. Put
+the null in the comparison table, always.

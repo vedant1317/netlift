@@ -388,5 +388,71 @@ def bias_demo(
     )
 
 
+@app.command()
+def calibration(
+    n_live: int = typer.Option(80_000, help="Orders in the live period."),
+    epsilon: float = typer.Option(0.10, help="Share of would-block orders shipped anyway."),
+    seed: int | None = typer.Option(None, help="Override NETLIFT_SEED."),
+) -> None:
+    """Calibration under selective labels, and why we do not recalibrate (ADR-0005)."""
+    from netlift.models.calibration import fit_and_evaluate
+    from netlift.scenario import build_scenario
+
+    with console.status("Training and evaluating on held-out data..."):
+        s = build_scenario(n_live=n_live, epsilon=epsilon, seed=seed)
+        f = fit_and_evaluate(s.log_exploring)
+
+    console.print(
+        f"[dim]Trained on {f.n_train:,} shipped orders, evaluated on {f.n_test:,} held out. "
+        f"AUC {f.auc:.3f} against an oracle ceiling of 0.677.[/dim]\n"
+    )
+
+    t1 = Table(title="Calibration error by region -- never as a single number")
+    t1.add_column("Model", style="cyan")
+    t1.add_column("Natural", justify="right")
+    t1.add_column("Blocked", justify="right")
+    t1.add_column("Population", justify="right")
+    t1.add_column("DECISION BAND", justify="right")
+    t1.add_column("Blocked bias", justify="right")
+    rows = (
+        ("deployed (raw score)", f.report),
+        ("if recalibrated", f.report_recalibrated),
+    )
+    for label, r in rows:
+        t1.add_row(
+            label,
+            f"{r.ece_natural:.4f}",
+            f"[red]{r.ece_blocked:.4f}[/red]",
+            f"{r.ece_population:.4f}",
+            f"{r.ece_decision_band:.4f}",
+            f"{r.blocked_bias:+.4f}",
+        )
+    console.print(t1)
+
+    r = f.report
+    console.print(
+        f"\n  [bold]The model is well calibrated where it was trained[/bold] "
+        f"(natural region, ECE {r.ece_natural:.4f})\n"
+        f"  and badly calibrated where it decides "
+        f"(blocked region, ECE [red]{r.ece_blocked:.4f}[/red]).\n"
+        f"  It under-predicts risk on blocked orders by "
+        f"[red]{abs(r.blocked_bias):.1%}[/red].\n\n"
+        f"  Population-weighted ECE is [yellow]{r.ece_population:.4f}[/yellow] -- a single\n"
+        f"  headline number would hide this completely. That is the incumbent's\n"
+        f"  mistake in a statistical costume.\n"
+    )
+    console.print(
+        f"  [bold]So why not just recalibrate?[/bold] Because it makes decisions worse.\n"
+        f"  Recalibrating halves the blocked-region bias "
+        f"({r.blocked_bias:+.4f} -> {f.report_recalibrated.blocked_bias:+.4f})\n"
+        f"  but degrades the decision band "
+        f"({r.ece_decision_band:.4f} -> {f.report_recalibrated.ece_decision_band:.4f}).\n"
+        f"  The bias lives in the high-risk tail; the decision fires near break-even.\n"
+        f"  Correcting the tail distorts the region that actually decides.\n\n"
+        f"  Measured over five worlds: uncalibrated wins by Rs 32,475 +/- 11,246 of\n"
+        f"  decision value. [dim]See ADR-0005.[/dim]"
+    )
+
+
 if __name__ == "__main__":
     app()

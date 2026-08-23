@@ -14,15 +14,15 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | **THE HEADLINE — the frozen money slide** | `uv run netlift bias-demo` |
 | Incumbent replay: ledger, margin sensitivity, FP floor | `uv run netlift incumbent` |
 | **Estimators scored against the oracle** | `uv run netlift estimators` |
+| **Calibration under selective labels** | `uv run netlift calibration` |
 | Estimators at a different exploration rate | `uv run netlift estimators --epsilon 0.05` |
-| Full test suite (58 tests) | `uv run pytest` |
+| Full test suite (72 tests) | `uv run pytest` |
 
 ## Scheduled
 
 | What | Command | Lands |
 |---|---|---|
 | Four-number ledger, incumbent vs NetLift | `uv run netlift replay --policy incumbent --policy netlift` | Day 7 |
-| Calibration report (reliability, ECE, Brier) | `uv run netlift calibration-report` | Day 6 |
 | Uplift: incremental conversions per ₹100 | `uv run netlift uplift-report` | Day 10 |
 
 ## Calibration cache

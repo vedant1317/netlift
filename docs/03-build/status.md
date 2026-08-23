@@ -3,112 +3,110 @@
 > **Rewrite this file at the end of every working session. Do not append to it.**
 > History lives in [`decisions-log.md`](decisions-log.md) and [`failures.md`](failures.md).
 
-- **Last updated:** 2026-08-27, end of Day 5
-- **Days elapsed:** 5 of 14 · **Deadline:** 2026-09-05
-- **Overall:** 🟢 **Phase A complete. Checkpoint passed. P2 is safe.**
+- **Last updated:** 2026-08-28, end of Day 6
+- **Days elapsed:** 6 of 14 · **Deadline:** 2026-09-05
+- **Overall:** 🟢 on schedule. Phase B started.
 
 ## Where we are
 
-**The money slide is frozen.** `uv run netlift bias-demo` runs the whole argument from a fixed seed
-with no credentials.
+The risk model exists, and **open question Q5 is resolved** — the item flagged on Day 1 as the most
+likely place this project is quietly wrong. It was real, and the answer was the opposite of what I
+assumed.
 
-The central claim was upgraded today from "the metric overstates" to something parameter-free:
+**The model is well calibrated where it was trained and badly calibrated where it decides:**
 
-> **`naive_saving` sums non-negative costs over the blocked set, so it is monotone in that set. Its
-> maximum is "block everything". It has no interior optimum.**
+| | ECE |
+|---|---|
+| Held-out naturally-shipped orders (its own test set) | **0.0078** |
+| Blocked population (via the exploration arm) | **0.1041** |
 
-This follows from the metric's *form*, so it holds for any population, base rate, margin, or risk
-model. Nothing about it depends on the simulator being realistic — which is the property this
-project has been chasing since the Day 3 margin scare.
+It under-predicts risk on blocked orders by 10.4 points. Population-weighted ECE is **0.0184** — a
+single headline number hides the failure completely.
 
-Measured consequence, in a regime where blocking genuinely earns money:
+**But recalibrating makes decisions worse.** Across five independent worlds, every method tested
+reduces the bias and increases regret; uncalibrated wins by **₹32,475 ± 11,246**. The bias sits in
+the high-risk tail while the EV decision fires near break-even in the bulk, so correcting the tail
+distorts the region that actually decides. Decision agreement with an oracle drops 84.8% → 79.6%
+among near-threshold orders.
 
-| Block rate | True net | Dashboard reports |
-|---:|---:|---:|
-| **11%** | **+₹103,991** ← true optimum | ₹1,385,399 |
-| 45% | −₹270,226 | ₹5,719,020 |
+[ADR-0004](../02-architecture/adr/0004-calibrate-on-the-ips-weighted-union.md) chose IPS-weighted
+isotonic and was **superseded the same day** by
+[ADR-0005](../02-architecture/adr/0005-do-not-recalibrate-report-the-decision-band.md). ADR-0004
+never tested the null hypothesis — it compared four calibrators and never asked whether calibrating
+helps at all. See [failures.md](failures.md#2026-08-28--day-6).
 
-Following the reported number destroys ₹374,217 of real value while it reports a 4.1× improvement.
-
-## Checkpoint — 27 Aug: **PASSED**
-
-The bias demonstration produces a clean, reproducible, tested number. **P2 (uplift) is not cut.**
-
-## Falsification conditions
-
-Committed to in [problem-statement.md §8](../00-problem/problem-statement.md) before results.
-
-| | Condition | Status |
-|---|---|---|
-| **F1** | Naive metric roughly right in some realistic regime | **Not falsified.** Minimum overstatement 6.9× at a 1% block rate, where FPR is still 55.3% |
-| **F2** | Estimators cannot recover ground truth | **Not falsified.** IPS/SNIPS/DR cover at ε ∈ {2,5,10,20}% |
-| **F3** | Per-order EV doesn't beat tuned bucket thresholds | **Untested — Day 7.** A real risk: a *well-tuned* 11% block rate does earn money, so the bar is a well-tuned incumbent |
+**Second transferable finding, and it rhymes with the first:** ECE is the wrong target for a
+decision system. An aggregate calibration score averages over the region that matters, exactly as
+"cost saved" averages over the orders it never observed.
 
 ## Done and verified
 
 | Item | Verified by |
 |---|---|
-| **Days 1–4** — simulator, incumbent replica, decision log, naive metric, estimators | 51 tests |
-| `eval/ledger.block_rate_sweep` — the monotonicity demonstration | 7 more tests |
-| Naive metric monotone in the blocked set (structural) | `test_naive_metric_is_monotone_in_the_blocked_set` |
-| Dashboard has no interior optimum; truth does | `test_naive_metric_has_no_interior_optimum`, `test_true_value_does_have_an_interior_optimum` |
-| F1 tested across block rates 1–18% in a profitable regime | `test_f1_no_regime_where_the_naive_metric_is_close` |
-| Headline numbers reproducible at a fixed seed | `test_headline_numbers_are_reproducible` |
-| `netlift bias-demo` — four-act frozen demo | manual run |
-| `evaluation-protocol.md` with falsification results | written |
-| README carries the headline table | — |
-| **58 tests pass, ruff clean** | `uv run pytest` |
+| **Days 1–5** — simulator, incumbent, decision log, estimators, frozen money slide | 58 tests |
+| `models/risk.py` — GBM on observed features, shipped orders only | 14 more tests |
+| `models/calibration.py` — regional + **decision-band** ECE, Brier, reliability | — |
+| Q5 measured and resolved; ADR-0004 superseded by ADR-0005 | `test_recalibration_worsens_the_decision_band` |
+| Model under-predicts risk on blocked orders | `test_model_underpredicts_risk_on_blocked_orders` |
+| Aggregate ECE hides the failure | `test_aggregate_calibration_hides_the_failure` |
+| No scalar `ece` field can be reintroduced | `test_calibration_report_has_no_scalar_ece` |
+| Calibration unassessable without an exploration arm → raises | `test_calibration_cannot_be_assessed_without_an_exploration_arm` |
+| Reports always from held-out data (isotonic self-fit trap) | `test_report_comes_from_held_out_data` |
+| `netlift calibration` CLI | manual run |
+| **72 tests pass, ruff clean** | `uv run pytest` |
 
 ## In flight
 
-Nothing mid-edit. Phase A closed cleanly.
+Nothing mid-edit. Day 6 closed cleanly.
 
-## Next — Day 6 (28 Aug): the risk model, at last
+## Next — Day 7 (29 Aug): the decision engine, and falsification F3
 
-**Docs first:** `lld/models.md`, `data-model.md`, ADR on calibration method.
+**Docs first:** `01-methodology/economics.md`, `lld/decide.md`, ADR on the exploration rate ε
+(its cost and its ethics — deliberately shipping orders believed to be high-risk).
 
-Then `src/netlift/models/`:
+Then `src/netlift/decide/`:
 
-1. `features.py` — extend `netlift/features.py` for the model's feature surface.
-2. `risk.py` — `HistGradientBoostingClassifier` for p(RTO | ship), trained on **shipped-only data
-   deliberately**, so the compounding selection bias can be shown.
-3. `calibration.py` — isotonic calibration, reliability diagram, ECE, Brier.
+1. `economics.py` — merchant-configurable unit economics; per-order break-even.
+2. `policy.py` — per-order EV threshold, rupee-denominated justification string, ε-exploration arm
+   with propensity logged **at decision time**.
 
-**Check [open question Q5](../05-future/open-questions.md) FIRST — it is the most likely place this
-project is quietly wrong.** Isotonic calibration fit on shipped-only data is calibrated *for shipped
-orders*, which is not the population the policy decides over. Compare calibration on the exploration
-arm (an unbiased sample) against the shipped-only fit. If they diverge materially, calibration must
-be fit on the exploration arm alone, at a cost in sample size.
+**F3 is the day's real work, and it may go against us.** Does per-order EV beat a *well-tuned*
+bucket threshold on net rupees? Day 5 showed an 11% block rate earns +₹103,991, so the bar is a
+tuned incumbent, not a badly tuned one. Early signal is encouraging — an oracle EV policy reaches
+₹991,786 against ship-everything's ₹735,122 — but our model captures only part of that, and the
+honest answer might be "EV wins by less than the exploration costs".
 
-**Acceptance for Day 6:** a calibrated model with a reliability diagram, ECE and Brier reported, and
-an explicit answer to Q5 either way.
+**Acceptance for Day 7:** F3 answered with a number, either way, and written into
+[evaluation-protocol.md](../01-methodology/evaluation-protocol.md).
 
 ## Known-broken / rough edges
 
-- `netlift priors` skips nested values without a `value`/`low` key. Cosmetic; fix Day 7.
+- Model AUC is **0.588** held-out on shipped orders, against an oracle ceiling of 0.677. The
+  shipped-only evaluation set is range-restricted, so this is not directly comparable to the
+  incumbent replica's 0.608 on the full population. Worth reconciling before the pitch.
+- `netlift priors` still skips nested values without a `value`/`low` key. Fix opportunistically.
 - ₹5–10 contact cost and "one action per RTO risk type" remain **UNVERIFIED**, barred from the pitch.
-- `block_rate_sweep` and `margin_sensitivity` both hardcode rng seed 77.
-- Rupee estimates much noisier than rate estimates (heavy-tailed order value). Documented and tested.
+- `block_rate_sweep` and `margin_sensitivity` hardcode rng seed 77.
 - Contact/intervention actions exist in the simulator but no policy selects them — P2, Day 10.
-  `contact_spend` still always ₹0.
-- Bootstrap is a 500-iteration Python loop, ~2s per estimate. May need vectorising if the Day 11
-  dashboard calls it live.
-- Test suite now ~35s. Fine, but watch it.
+- Bootstrap is a 500-iteration Python loop (~2s/estimate). May need vectorising for the Day 11 UI.
+- Test suite ~50s and growing. Watch it.
+- [Q9](../05-future/open-questions.md) opened: does the no-recalibration result reverse for
+  thin-margin merchants whose break-even sits in the tail?
 
 ## Verify current state in one command
 
 ```bash
-uv sync && uv run pytest && uv run netlift bias-demo
+uv sync && uv run pytest && uv run netlift bias-demo && uv run netlift calibration
 ```
 
-Expect 58 passing tests and a four-act demo ending in the block-rate sweep.
+Expect 72 passing tests.
 
 ## Schedule check
 
 | Phase | Days | Status |
 |---|---|---|
-| A — Instrument before model | 23–27 Aug | ✅ **complete** |
-| B — Decision engine | 28–31 Aug | ⚪ next |
+| A — Instrument before model | 23–27 Aug | ✅ complete |
+| B — Decision engine | 28–31 Aug | 🟡 Day 6/4 done |
 | C — Uplift + surface | 1–3 Sep | ⚪ not started |
 | D — Ship | 4–5 Sep | ⚪ not started |
 

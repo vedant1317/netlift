@@ -28,12 +28,21 @@ Deliberately shipping known-risky orders costs real money and is a real decision
 have to consent to. *Resolves by:* a variance analysis in the simulator — the smallest ε at which
 the DR estimator's confidence interval is tight enough to be actionable. Gets its own ADR on Day 7.
 
-**Q5. Does calibration survive the selection?**
-Isotonic calibration fit on shipped-only data is calibrated *for shipped orders*, which is not the
-population the policy decides over. *Resolves by:* comparing calibration on the exploration arm
-(unbiased sample) against the shipped-only fit. If they diverge materially, calibration must be fit
-on the exploration arm alone, at a cost in sample size. **This is the most likely place the project
-is quietly wrong** — check it early on Day 6.
+**Q5. Does calibration survive the selection?** — **RESOLVED 2026-08-28.**
+No, and the fix is not what I expected. The model is 16× worse calibrated on the blocked population
+than on its own test set (ECE 0.0068 → 0.1077), under-predicting risk by ~8 points. But every
+recalibration method tested *reduces that bias and worsens decisions*, because the bias sits in the
+high-risk tail while the EV decision fires near break-even in the bulk. Resolved in
+[ADR-0005](../02-architecture/adr/0005-do-not-recalibrate-report-the-decision-band.md); the
+first attempt, [ADR-0004](../02-architecture/adr/0004-calibrate-on-the-ips-weighted-union.md), got
+it wrong by never testing the null hypothesis.
+
+**Q9. Does the no-recalibration result reverse for thin-margin merchants?** *(opened 2026-08-28)*
+ADR-0005 was measured with break-even around p=0.30, which sits in the bulk of the risk
+distribution. A merchant with very thin margins has a break-even in the tail — exactly where
+recalibration helps. *Resolves by:* re-running the five-world regret comparison at margin rates
+where break-even exceeds ~0.5. If calibration wins there, ADR-0005 needs a companion rather than a
+correction, and the deployed system needs to choose per merchant.
 
 **Q6. Does the uplift model have enough signal at this sample size?**
 T-learners are data-hungry and the treatment effects here are small.

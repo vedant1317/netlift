@@ -149,3 +149,30 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
 - **Manual line breaks in the `bias-demo` output** rather than letting rich wrap. Rich wraps to
   terminal width, which broke sentences mid-phrase in the recording. Cosmetic, but the demo is
   going in a video.
+
+---
+
+## 2026-08-28 — Day 6
+
+- **The deployed score is not recalibrated** ([ADR-0005](../02-architecture/adr/0005-do-not-recalibrate-report-the-decision-band.md),
+  superseding ADR-0004 the same day). Every recalibration method reduces bias on blocked orders and
+  increases decision regret. Wrote it up as a supersession rather than editing ADR-0004, because the
+  record of what I believed at 11am is the point of keeping ADRs.
+- **Added `ece_decision_band`** — calibration error restricted to orders near their *own* break-even.
+  Break-even is per-order (it depends on margin and RTO cost), so this is not a global band. It is
+  the metric that predicts decision quality, and no vendor reports it.
+- **`CalibrationReport` deliberately has no scalar `ece` field**, with a test asserting it. A single
+  quotable number would hide a 0.104 blocked-region failure behind a 0.018 population figure.
+- **`fit_and_evaluate` makes the train/test split non-optional.** Isotonic is exactly calibrated on
+  its own weighted training sample, so reporting ECE there returns ~0.0000 and means nothing. I hit
+  that trap first try; the API now prevents it.
+- **`Calibrator` retained but off by default**, rather than deleted. It is the evidence for
+  ADR-0005 and the mechanism for its reversal condition (thin-margin merchants).
+- **`HistGradientBoostingClassifier` over LightGBM/XGBoost** for the same reason as Day 1: no
+  compiled libomp dependency, and the clean-clone test on 4 Sep matters more than a marginal AUC.
+- **Deferred `data-model.md` to Day 11.** There is no persistence layer and there should not be one
+  yet — everything is in-memory pandas. Writing a schema doc for a database that does not exist
+  would be fiction. Recorded in the stub rather than silently skipped.
+- **Opened [Q9](../05-future/open-questions.md)** rather than claiming ADR-0005 generalises: the
+  result was measured with break-even at p≈0.30. Thin-margin merchants have break-even in the tail,
+  where calibration is expected to win.
