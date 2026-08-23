@@ -193,6 +193,29 @@ class ExploringPolicy:
         return probs
 
 
+@dataclass
+class InterventionExplorer:
+    """A randomised pilot across contact treatments.
+
+    Uplift cannot be learned from a policy that chose its own treatments: if contacts went to
+    high-risk orders, the contacted and uncontacted populations differ in every way that matters
+    and the outcome difference is confounded beyond repair.
+
+    Structurally the same requirement as the block/ship exploration arm, reached from a different
+    direction -- see docs/02-architecture/lld/uplift.md.
+    """
+
+    arms: tuple[str, ...] = ("ship_cod", "whatsapp", "sms", "ivr", "prepaid_offer")
+    name: str = "intervention_pilot"
+
+    def action_probabilities(self, df: pd.DataFrame) -> pd.DataFrame:
+        probs = pd.DataFrame(0.0, index=np.arange(len(df)), columns=list(ACTIONS))
+        share = 1.0 / len(self.arms)
+        for arm in self.arms:
+            probs[arm] = share
+        return probs
+
+
 def revealed_outcome(df: pd.DataFrame, actions: np.ndarray) -> np.ndarray:
     """Reveal only the potential outcome matching the action taken. Everything else stays hidden."""
     y = np.zeros(len(df), dtype=int)

@@ -634,3 +634,77 @@ incapable of finding, because the unit tests and the code shared an author and a
 **Lesson.** Types are assumptions, and they are only checked where something raises. At a system
 boundary, normalise on the way in rather than trusting agreement — and print the end-to-end output
 and read it, before believing a green test suite.
+
+---
+
+## 2026-09-01 · Day 10
+
+### My uplift model lost to "send everyone a WhatsApp"
+
+**What broke.** The P2 gate, twice, in two different ways — and the first time it *passed*.
+
+The gate was set in [lld/uplift.md](../02-architecture/lld/uplift.md) before any code: beat
+propensity targeting on RTOs prevented per ₹100. First run:
+
+```
+propensity + IVR    1.71 per Rs 100
+NetLift uplift      2.42 per Rs 100     +0.71, 17 sigma -- UPLIFT WINS
+```
+
+Seventeen sigma. I very nearly wrote it down.
+
+**What I noticed.** Uplift contacted 12,879 orders to propensity's 4,997 on the same budget. That is
+not a targeting difference — that is uplift buying cheap WhatsApp messages while the baseline was
+locked to ₹8 IVR calls. **I had fixed the baseline's channel and let mine choose.** Day 7's lesson,
+which I had written down four days earlier, arriving again in a new costume: when you build your
+opponent, you build it weak, and you do not notice because the result looks good.
+
+So I built `propensity_baseline_best_channel` — same risk-based targeting, but it also gets to pick
+the channel with the best average uplift-per-rupee, which is available from the same pilot without
+any per-order model. Withholding that would have been withholding information, not a fair test.
+
+```
+propensity + best channel   5.58 per Rs 100
+NetLift uplift              2.42 per Rs 100     -3.16, -67 sigma -- GATE FAILS
+```
+
+**Second bug, found because the oracle failed too.** Uplift with *perfect* knowledge of the true
+treatment effects also lost — 2.57 against 5.58. That is diagnostic: a perfect model losing means
+the fault is not in the model.
+
+It was in the assignment. `best_action_per_order` picked each order's **highest-value** channel,
+and only then ranked by value-per-rupee. Those are different things under a budget: an IVR call can
+genuinely be an order's best action and still be the wrong purchase, because eight WhatsApp messages
+to other orders beat it for the same ₹8. The fix ranks every **(order, channel) pair** by
+value-per-rupee — the correct knapsack-with-choice formulation. Oracle went 2.57 → 4.55, ours 2.42 →
+3.15.
+
+**And the gate still failed**, at every budget from ₹0.25 to ₹4.00 per order.
+
+**Why.** The biggest source of treatment heterogeneity is the sleeping-dog segment, and
+`is_sleeping_dog` is drawn as `Bernoulli(0.08)` **independent of every observable**. It is
+unidentifiable by construction — the learner predicts **+0.089** uplift for orders whose true IVR
+effect is **−0.162**, because nothing it can see separates them.
+
+That independence is an `ASSUMPTION` I wrote on Day 2 because it was the simplest thing to type, and
+it is probably wrong about reality: real behavioural segments leave traces. **I did not change it.**
+Retuning a DGP parameter after seeing which way it decides a gate is the exact failure this project
+exists to criticise, and it is now the second time in three days I have had to not do it.
+
+**What it actually changed.** Two things.
+
+The honest result is *"the structure is worth ₹44,433 and our model captures none of it"* — better
+than either "uplift works" or silence, and it tells a merchant exactly what they would need
+(a pilot where the harmful segment is identifiable) before buying anything.
+
+And the diversion produced the most actionable finding in the project, which needs no machine
+learning at all: **switching IVR → WhatsApp at the same budget takes propensity targeting from
+₹128,425 to ₹355,139.** A 2.8× improvement from choosing a cheaper channel. I only measured it
+because I was building a fair opponent, and the opponent turned out to be the best idea on the page.
+
+**Lesson.** Two gates set in advance have now failed and both were honoured. That is the point of
+setting them in advance — but the thing I keep getting wrong is not the gate, it is the *baseline*.
+Day 7 the bucket bar was tuned badly. Day 8 the baseline already knew the answer. Today the baseline
+was denied a choice mine was allowed. Three different mechanisms, one habit: **I build the thing I
+want to win first, and the comparison second, and the comparison inherits whatever the first one
+happened to need.**

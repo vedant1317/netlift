@@ -683,5 +683,75 @@ def demo(
     )
 
 
+@app.command()
+def uplift(
+    budget: float = typer.Option(1.0, help="Contact budget per order, in rupees."),
+    worlds: int = typer.Option(5, help="Independent worlds to average over."),
+    n_live: int = typer.Option(40_000, help="Orders per world."),
+) -> None:
+    """P2: does uplift targeting beat propensity targeting? (It does not -- ADR-0008.)"""
+    from netlift.eval.uplift_compare import compare_uplift
+
+    seeds = (11, 22, 33, 44, 55)[:worlds]
+    with console.status(f"Running {len(seeds)} worlds at Rs {budget:.2f}/order..."):
+        result = compare_uplift(budget_per_order=budget, seeds=seeds, n_live=n_live)
+
+    labels = {
+        "propensity_ivr": "propensity + IVR (the market)",
+        "propensity_best_channel": "propensity + best channel",
+        "netlift_uplift": "NetLift uplift",
+        "oracle_uplift": "oracle uplift (true effects)",
+    }
+    table = Table(title=f"Contact budget Rs {budget:.2f}/order -- {len(seeds)} worlds, held out")
+    table.add_column("Arm", style="cyan")
+    table.add_column("Contacted", justify="right")
+    table.add_column("RTOs prevented", justify="right")
+    table.add_column("Per Rs 100", justify="right")
+    table.add_column("Net Rs", justify="right")
+    for _, row in result.table.iterrows():
+        style = "green" if row["arm"] == "oracle_uplift" else ""
+        name = f"[{style}]{labels[row['arm']]}[/{style}]" if style else labels[row["arm"]]
+        table.add_row(
+            name,
+            f"{row['contacted']:,.0f}",
+            f"{row['rtos_prevented']:,.0f}",
+            f"{row['per_100']:.2f}",
+            f"{row['net_rupees']:,.0f}",
+        )
+    console.print(table)
+
+    verdict = "PASSED" if result.gate_passed else "FAILED"
+    colour = "green" if result.gate_passed else "red"
+    console.print(
+        f"\n  Pre-registered gate: [{colour}]{verdict}[/{colour}]  "
+        f"({result.uplift_minus_propensity_per100:+.2f} per Rs 100, "
+        f"{result.sigma:.1f} sigma)\n"
+    )
+
+    m = result.table.set_index("arm")["net_rupees"]
+    console.print(
+        "  [bold]The structure is real; our model cannot reach it.[/bold]\n"
+        f"  An oracle with the true treatment effects earns Rs {m['oracle_uplift']:,.0f} against\n"
+        f"  the baseline's Rs {m['propensity_best_channel']:,.0f}. Ours earns "
+        f"Rs {m['netlift_uplift']:,.0f}.\n\n"
+        "  Why: the sleeping-dog segment is drawn independently of every observable in our\n"
+        "  simulator, so it is unidentifiable by construction. The learner predicts +0.089\n"
+        "  uplift for orders whose true IVR effect is -0.162. That independence is an\n"
+        "  ASSUMPTION we made and probably got wrong -- and we did not change it after seeing\n"
+        "  which way it decided the gate. [dim]ADR-0008.[/dim]\n"
+    )
+    console.print(
+        "  [bold yellow]The finding that needs no model at all:[/bold yellow]\n"
+        f"  switching IVR -> WhatsApp at the same budget takes propensity targeting from\n"
+        f"  Rs {m['propensity_ivr']:,.0f} to Rs {m['propensity_best_channel']:,.0f} -- "
+        f"{m['propensity_best_channel'] / m['propensity_ivr']:.1f}x, from choosing a\n"
+        "  cheaper channel. A merchant should do that before buying anything.\n"
+    )
+    console.print(
+        "  [dim]Contact costs are ASSUMPTIONs (the Rs 5-10 figure is unverified), so re-run\n"
+        "  with --budget to see the sensitivity. The ordering holds from Rs 0.25 to Rs 4.00.[/dim]"
+    )
+
+
 if __name__ == "__main__":
     app()

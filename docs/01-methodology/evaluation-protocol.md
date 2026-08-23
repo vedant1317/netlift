@@ -132,6 +132,26 @@ Not because it is badly tuned. Because it measures along nearly the wrong axis:
 Break-even varies **2.6× more than risk does**, because it tracks order value while RTO cost stays
 flat at ₹180–240. A threshold on risk cannot see the variable that dominates the decision.
 
+### P2 gate — "uplift targeting beats propensity targeting"
+
+Set in [lld/uplift.md](../02-architecture/lld/uplift.md) before the code. Metric: RTOs prevented per
+₹100 of contact spend, five worlds, held out, ₹1/order budget.
+
+| Arm | Contacted | RTOs prevented | Per ₹100 | Net ₹ |
+|---|---:|---:|---:|---:|
+| Propensity + IVR *(the market)* | 2,498 | 380 | 1.90 | ₹128,425 |
+| **Propensity + best channel** | 19,989 | 1,115 | **5.58** | ₹355,139 |
+| **NetLift uplift** | 14,023 | 875 | **4.38** | ₹282,459 |
+| Oracle uplift | 18,376 | 1,252 | 6.26 | ₹399,572 |
+
+**FAILED** by −1.20 per ₹100 (−11.3σ), consistently from ₹0.25 to ₹4.00 per order. The oracle beats
+the baseline by ₹44,433, so the structure is real and our model cannot reach it — the sleeping-dog
+segment is drawn independently of every observable and is unidentifiable by construction
+([ADR-0008](../02-architecture/adr/0008-uplift-fails-its-gate.md)).
+
+**The finding that needs no model:** switching IVR → WhatsApp at the same budget takes propensity
+targeting from ₹128,425 to ₹355,139. A 2.8× improvement from choosing a cheaper channel.
+
 ## 4. What we do not claim
 
 - **Not** that blocking never works. §2 shows an 11% block rate earning +₹100k. The claim is about

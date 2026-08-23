@@ -22,6 +22,7 @@ from netlift.sim.policies import (
     ExploringPolicy,
     IncumbentPolicy,
     IncumbentScorer,
+    InterventionExplorer,
     ShipAllPolicy,
     add_city_history_features,
     log_decisions,
@@ -43,6 +44,8 @@ class Scenario:
     log_incumbent: pd.DataFrame
     log_exploring: pd.DataFrame
     log_ship_all: pd.DataFrame
+    #: Randomised treatment pilot. The only log from which uplift can be learned.
+    log_pilot: pd.DataFrame
 
 
 def build_scenario(
@@ -79,4 +82,7 @@ def build_scenario(
         log_incumbent=log_decisions(incumbent, live, cfg, rng),
         log_exploring=log_decisions(exploring, live, cfg, rng),
         log_ship_all=log_decisions(ShipAllPolicy(), live, cfg, rng),
+        log_pilot=log_decisions(
+            InterventionExplorer(), live, cfg, np.random.default_rng(seed + 91)
+        ),
     )

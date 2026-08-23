@@ -3,116 +3,115 @@
 > **Rewrite this file at the end of every working session. Do not append to it.**
 > History lives in [`decisions-log.md`](decisions-log.md) and [`failures.md`](failures.md).
 
-- **Last updated:** 2026-08-31, end of Day 9
-- **Days elapsed:** 9 of 14 · **Deadline:** 2026-09-05
-- **Overall:** 🟢 **Phase B complete.** The product runs end to end.
+- **Last updated:** 2026-09-01, end of Day 10
+- **Days elapsed:** 10 of 14 · **Deadline:** 2026-09-05
+- **Overall:** 🟢 on schedule. All four pillars built. **Two of them failed their gates.**
 
 ## Where we are
 
-`uv run netlift demo` takes a **signed Razorpay webhook**, verifies it, scores the order, decides in
-rupees, and acts — Payment Link, order, or block — with the exploration propensity recorded at
-decision time.
+P2 is built, measured, and **failed its pre-registered gate**.
 
-```
-Order 2848  Rs 1,241   webhook verified: True
-  -> SHIP_COD   propensity 1.00
-     Ship: 27% RTO risk is below the 38% break-even for a Rs 124 margin;
-     shipping earns Rs 36 in expectation.
+| Arm | Contacted | RTOs prevented | Per ₹100 | Net ₹ |
+|---|---:|---:|---:|---:|
+| Propensity + IVR *(the market)* | 2,498 | 380 | 1.90 | ₹128,425 |
+| **Propensity + best channel** | 19,989 | 1,115 | **5.58** | ₹355,139 |
+| **NetLift uplift** | 14,023 | 875 | **4.38** | ₹282,459 |
+| Oracle uplift | 18,376 | 1,252 | 6.26 | ₹399,572 |
 
-Forged signature -> verified=False, decision=None.
-```
+Failed by −1.20 per ₹100 (−11.3σ), consistently from ₹0.25 to ₹4.00 per order. **The oracle beats
+the baseline by ₹44,433** — the structure is real, our model cannot reach it. The sleeping-dog
+segment is drawn independently of every observable and is unidentifiable by construction; the
+learner predicts +0.089 uplift for orders whose true IVR effect is −0.162
+([ADR-0008](../02-architecture/adr/0008-uplift-fails-its-gate.md)).
 
-Signature verification is **real HMAC-SHA256** over the raw body, constant-time compared, and fully
-exercised offline — genuine cryptography whether or not credentials exist. Live keys are refused at
-construction: a `key_id` without `rzp_test_` raises, with no override, because this code creates
-orders and payment links.
+**The best finding of the day needs no model at all:** switching IVR → WhatsApp at the same budget
+took propensity targeting from **₹128,425 to ₹355,139 — 2.8×**. It surfaced only because I was
+building a fair baseline, and the baseline turned out to be the best idea on the page.
 
-## ⚠️ Neither external API has been called for real
+## Scorecard — the plan's own priority ordering was right
 
-No `ANTHROPIC_API_KEY` and no Razorpay test key in this environment. The LLM scorer ran on its
-deterministic fallback; the Razorpay path ran on recorded fixtures. Both are implemented and
-unit-tested — but neither has touched a live endpoint. **This is in the README where a judge sees it
-first.** Adding either key and re-running the relevant command would close the gap in minutes.
+| | Pillar | Marked | Outcome |
+|---|---|---|---|
+| **P0** | Counterfactual harness | never cut | ✅ delivered — recovers the ledger from a log alone |
+| **P1** | Margin-aware decisioning | never cut | ✅ delivered — beats a tuned bucket at thin margins (F3) |
+| **P1.5** | LLM address scorer | cuttable | ❌ **failed its gate** ([ADR-0007](../02-architecture/adr/0007-drop-address-features-from-the-model.md)) |
+| **P2** | Uplift targeting | cuttable | ❌ **failed its gate** ([ADR-0008](../02-architecture/adr/0008-uplift-fails-its-gate.md)) |
+
+Both gates were set before the code and both were honoured. That the two cuttable pillars are
+exactly the two that failed is the strongest available evidence that the evaluation harness is real
+and was not built to flatter — and it should lead the pitch, not be buried in it.
 
 ## Done and verified
 
 | Item | Verified by |
 |---|---|
-| **Days 1–8** — simulator, estimators, money slide, risk model, decision engine, address scorer | 100 tests |
-| `adapters/razorpay.py` — config, HMAC verification, Orders, Payment Links | 22 more tests |
-| Live keys refused at construction, no override | `test_live_keys_are_refused` |
-| Forged signature, tampered body, wrong secret all rejected | 3 tests |
-| Re-serialising the body breaks the signature | `test_reserialising_the_body_breaks_the_signature` |
-| Constant-time comparison | `test_comparison_is_constant_time` |
-| Amounts cross in paise, rounded half-up once | `test_amounts_cross_the_boundary_in_paise` |
-| `order.paid` reads the order entity, not the payment | `test_order_paid_reads_the_order_entity_not_the_payment` |
-| `adapters/fixtures.py` — signed payloads, whole path offline | — |
-| `pipeline.py` — webhook → verify → score → EV decide → act | 9 tests |
-| Unverified webhook produces no decision | `test_unverified_webhook_produces_no_decision` |
-| Propensity always matches the action taken | `test_propensity_matches_the_action_taken` |
-| Exploration only converts block → ship | `test_exploration_only_converts_block_into_ship` |
-| `netlift demo` CLI | manual run |
-| **122 tests pass (~4 min), ruff clean** | `uv run pytest` |
+| **Days 1–9** — harness, decision engine, address scorer, Razorpay adapter | 122 tests |
+| `sim/policies.InterventionExplorer` — randomised treatment pilot | 14 more tests |
+| `uplift/tlearner.py` — T-learner; raises on non-randomised logs | `test_uplift_requires_randomised_assignment` |
+| Recovers average treatment effects within 0.02 | `test_learner_recovers_average_treatment_effects` |
+| Cannot see sleeping dogs — the reason P2 failed | `test_learner_cannot_see_sleeping_dogs` |
+| `uplift/assign.py` — ranks (order, channel) **pairs** under budget | `test_assignment_ranks_order_channel_pairs_not_best_per_order` |
+| Negative-uplift orders never contacted at any budget | `test_negative_uplift_orders_are_never_contacted` |
+| `eval/uplift_compare.py` — the four-arm gate | `test_uplift_gate_result_is_recorded_honestly` |
+| Gate failure asserted, so it cannot be quietly flipped | same |
+| `netlift uplift` CLI | manual run |
+| **136 tests pass (~6 min), ruff clean** | `uv run pytest` |
 
 ## In flight
 
-Nothing mid-edit. Phase B closed cleanly, on schedule.
+Nothing mid-edit. Day 10 closed cleanly.
 
-## Next — Day 10 (1 Sep): uplift (P2)
+## Next — Day 11 (2 Sep): the surface
 
-**Docs first:** `lld/uplift.md`; extend `evaluation-protocol.md` with the uplift metric.
+**Docs first:** `lld/api.md`, `lld/web.md`, and `data-model.md` (deferred from Day 6 — decide now
+whether SQLite is actually needed or whether the demo runs from parquet).
 
-Then `src/netlift/uplift/`:
+Four screens, no more:
 
-1. `tlearner.py` — one outcome model per treatment arm over
-   `{whatsapp, sms, ivr, prepaid_offer, do nothing}`.
-2. `assign.py` — budget-constrained assignment; knapsack on expected uplift per rupee, greedy if
-   time is short.
+1. **Live queue** — per-order decision with its rupee justification, plus the address note.
+2. **The Ledger** — the four counterfactual numbers, with intervals.
+3. **Calibration** — reliability curve, region-wise ECE, and the decision band.
+4. **Bias demo** — naive vs DR vs truth, and the block-rate sweep.
 
-**The simulator already has what this needs**, built on Day 2: heterogeneous treatment effects, and
-an 8% **sleeping dog** segment for whom contact *increases* refusal (+0.162 under IVR against −0.120
-for everyone else). A model that ranks by risk targets exactly the wrong people. That contrast is
-the whole case for P2 and it is already measurable.
+**Scope warning.** Four days left and three of them have deliverables. The dashboard is the most
+cuttable thing remaining: the headline results are all reproducible from the CLI with no
+credentials, and a judge can run them. If Day 11 runs long, **cut screens 3 and 4** and point at
+`netlift calibration` / `netlift bias-demo` instead.
 
-**Set the gate before building, as with F3 and ADR-0002:** the metric is **incremental conversions
-per ₹100 of contact spend**, against a propensity-targeting baseline that contacts the highest-risk
-orders. If uplift does not beat propensity targeting, it is reported as a negative result.
-
-**Watch:** contact costs are `ASSUMPTION`s (the ₹5–10 figure is still unverified), so the budget
-analysis must be a **sensitivity curve over contact cost**, never a single number.
+**Performance note:** the bootstrap is a 500-iteration Python loop (~2s per estimate). If the UI
+calls it live it will need vectorising or pre-computing.
 
 ## Known-broken / rough edges
 
-- Neither external API exercised live (above).
+- Neither external API exercised live — no Razorpay key, no `ANTHROPIC_API_KEY`.
 - ₹5–10 contact cost and "one action per RTO risk type" remain **UNVERIFIED**, barred from the pitch.
+- Test suite ~6 min and growing. Split before it becomes a disincentive to run.
 - `netlift priors` skips nested values without a `value`/`low` key.
 - `block_rate_sweep` and `margin_sensitivity` hardcode rng seed 77.
-- Test suite ~4 min; `-m slow` adds more. Approaching the point where it needs splitting.
 - Model AUC 0.588 held-out vs incumbent replica's 0.608 on the full population — different
   evaluation sets; reconcile or drop the comparison before the pitch.
-- `data-model.md` still deferred; SQLite arrives with the API on Day 11 if at all.
 
 ## Verify current state in one command
 
 ```bash
-uv sync && uv run pytest && uv run netlift demo && uv run netlift bias-demo
+uv sync && uv run pytest && uv run netlift bias-demo && uv run netlift uplift
 ```
 
-Expect 122 passing tests.
+Expect 136 passing tests.
 
 ## Schedule check
 
 | Phase | Days | Status |
 |---|---|---|
 | A — Instrument before model | 23–27 Aug | ✅ complete |
-| B — Decision engine | 28–31 Aug | ✅ **complete** |
-| C — Uplift + surface | 1–3 Sep | ⚪ next |
-| D — Ship | 4–5 Sep | ⚪ not started |
+| B — Decision engine | 28–31 Aug | ✅ complete |
+| C — Uplift + surface | 1–3 Sep | 🟡 uplift done Day 10; surface is Day 11 |
+| D — Ship | 4–5 Sep | ⚪ README, video, submit |
 
 ## Blocked on the human (not on code)
 
-- [ ] **Razorpay test-mode keys → `.env`.** The adapter is finished and would light up immediately.
-- [ ] **`ANTHROPIC_API_KEY` → `.env`.** Running `uv run netlift address` once would populate the
-      cache and make the LLM path demonstrable and reproducible.
-- [ ] Kaggle logistics dataset → `data/raw/`. Optional.
-- [ ] Create the public GitHub repo and push.
+- [ ] **Razorpay test-mode keys → `.env`.** Adapter is finished; would light up immediately.
+- [ ] **`ANTHROPIC_API_KEY` → `.env`.** One run of `netlift address` populates the cache and makes
+      the LLM path demonstrable.
+- [ ] Create the public GitHub repo and push. **This is a submission field — do not leave it to
+      Day 13.**

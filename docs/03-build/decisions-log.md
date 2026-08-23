@@ -255,3 +255,29 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
 - **Wrote `test_reserialising_the_body_breaks_the_signature` for a bug I did not hit.** It is the
   most common way this integration fails in production, and the test documents the constraint for
   whoever touches the verification path next.
+
+---
+
+## 2026-09-01 — Day 10
+
+- **P2 failed its gate and is not deployed**
+  ([ADR-0008](../02-architecture/adr/0008-uplift-fails-its-gate.md)). Second pre-registered gate to
+  fail in three days, second one honoured.
+- **Built `propensity_baseline_best_channel` after the first run flattered me.** The original
+  baseline was locked to IVR while uplift could choose any channel, so a 17σ "win" was mostly
+  channel arbitrage ([failures.md](failures.md#2026-09-01--day-10)).
+- **Assignment ranks (order, channel) pairs, not each order's best channel.** Choosing per order
+  first and ranking afterwards spends the budget on expensive channels. Caught because the *oracle*
+  also lost, which localised the fault away from the model.
+- **Did not change `is_sleeping_dog` to be observable**, despite it being the direct cause of the
+  failure and probably unrealistic. Retuning a DGP parameter after seeing which way it decides a
+  gate is the failure this project criticises.
+- **Kept the channel-selection finding as a first-class result.** ₹128,425 → ₹355,139 from switching
+  IVR to WhatsApp, no model involved. It is the most actionable output of the whole project.
+- **`TLearner.fit` raises on a non-randomised log** rather than returning a confounded effect.
+  Uplift needs randomisation for structurally the same reason the ledger does.
+- **The prepaid offer's cost is the discount, not a contact fee.** Modelling it as a flat ₹8 would
+  have made it look free on high-value orders, which is exactly backwards.
+- **Reported both metrics.** RTOs per ₹100 is the pre-registered gate but rewards underspending;
+  net rupees is the honest secondary. Uplift lost on both, so the distinction did not rescue
+  anything — but it would have mattered and is worth stating.

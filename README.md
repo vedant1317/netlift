@@ -96,6 +96,15 @@ genuinely the right tool.
 assigned under a contact budget. Contacting a certain refuser wastes ₹8; so does contacting a
 certain acceptor.
 
+> **This failed its gate too.** Uplift lost to propensity targeting with a well-chosen channel
+> (4.38 vs 5.58 RTOs prevented per ₹100). An oracle with the true effects wins, so the structure is
+> real and our model cannot reach it
+> ([ADR-0008](docs/02-architecture/adr/0008-uplift-fails-its-gate.md)).
+>
+> The by-product is the most actionable finding here, and it needs no machine learning:
+> **switching confirmation calls to WhatsApp at the same budget took propensity targeting from
+> ₹128,425 to ₹355,139 — 2.8×.** A merchant should do that before buying anything.
+
 ## Honest scope
 
 This project makes claims about measurement validity, so it had better be straight about its own:
