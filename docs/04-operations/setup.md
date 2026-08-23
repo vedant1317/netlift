@@ -54,8 +54,28 @@ commit `.env`.
 
 ## 5. Reproducing the headline results
 
-See [runbook.md](runbook.md) — every figure and number in the pitch has a command that regenerates
-it from a fixed seed.
+```bash
+uv run netlift verify
+```
+
+Eight steps, ~8 minutes, **no credentials**: the full test suite, then every headline number
+re-derived rather than read from a file. Verified from a clean clone on 2026-09-04 — the block-rate
+sweep reproduces figure for figure.
+
+Individual commands: [runbook.md](runbook.md).
+
+## 6. The dashboard (optional)
+
+```bash
+npm --prefix web install && npm --prefix web run build   # once; needs Node 20+
+uv run netlift build-artifacts                            # ~17s, fixed seed
+uv run netlift serve --port 8123
+```
+
+`build-artifacts` writes to `data/processed/artifacts/`, which is **not committed** — the numbers
+are regenerated deterministically rather than shipped. Until you run it, the artifact endpoints
+return 503 naming the command, and five artifact tests skip. Both are intended: a dashboard about
+honest measurement should say "not built" rather than show a number produced some other way.
 
 ## Troubleshooting
 
@@ -64,3 +84,7 @@ it from a fixed seed.
 | `OSError: Readme file does not exist` during `uv sync` | Building without `README.md` present | Ensure a full clone, not a partial checkout |
 | `ModuleNotFoundError: No module named 'yaml'` | Running system `python3` instead of the venv | Prefix everything with `uv run` |
 | `uv sync` picks Python 3.9 | `.python-version` missing | `uv python install 3.12` then re-sync |
+| 5 tests skipped | Artifacts not built | Expected. `uv run netlift build-artifacts` |
+| Dashboard 503s on every panel | Artifacts not built | `uv run netlift build-artifacts` |
+| `netlift serve` says port in use | Something else on 8000 | `--port 8123` |
+| `npm install` warns about esbuild scripts | npm 11 script gating | `npm install-scripts approve esbuild` |

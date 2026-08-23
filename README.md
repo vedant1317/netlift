@@ -1,38 +1,32 @@
 # NetLift
 
-> **Everyone in the RTO market ships a risk score. NetLift ships the *decision* — and the only
-> honest measurement of whether that decision made the merchant money.**
+> **Everyone in this market ships a risk score. NetLift ships the *decision* — and the only honest
+> measurement of whether that decision made the merchant money.**
 
 Razorpay AI Buildathon · **Track 02 (Risk Manager)** · solo build, 23 Aug – 5 Sep 2026
+
+```bash
+uv sync && uv run netlift verify     # re-derives every claim below. ~8 min. No API keys needed.
+```
 
 ---
 
 ## What it solves
 
-Indian COD e-commerce loses ~26% of COD orders to **RTO** — the parcel ships, comes back
-undelivered, and the merchant eats freight both ways at roughly ₹180–240 an order.
+Indian COD e-commerce loses **~26% of COD orders** to RTO: the parcel ships, comes back undelivered,
+and the merchant eats freight both ways at roughly **₹180–240** an order.
 
-Every product in this market responds the same way: score the order, block the risky ones. The
-failure isn't the scoring. **It's the measurement.**
+Every product in this market responds identically — Razorpay's Thirdwatch/Magic Checkout, GoKwik,
+Delhivery, Pragma — score the order, block the risky ones.
 
-Razorpay's RTO Insights dashboard reports a metric called **"Cost Saved by COD Intelligence"**,
-computed from the orders it **blocked**. But a blocked order never ships — so nobody ever learns
-what it would have done. The metric counts every genuine customer you turned away as an averted
-return. It cannot be wrong in the merchant's favour. It can only be inflated.
+**The scoring isn't the problem. The measurement is.**
 
-And the damage compounds: retraining happens on shipped orders only, so the model never sees the
-good orders it wrongly blocked, never gets corrected, and grows more confident in blocking them.
+Razorpay's RTO Insights dashboard reports **"Cost Saved by COD Intelligence"**, derived from the
+orders it *blocked*. A blocked order never ships, so nobody ever learns what it would have done.
 
-This is the **selective labels** problem (Lakkaraju et al., KDD 2017) — well studied in bail and
-lending, essentially unapplied in Indian COD.
+## The finding
 
-Track 02 asks for *"honest metrics including false-positive cost."* That is precisely the number the
-incumbent architecture cannot produce.
-
-## The finding, in one table
-
-At a contribution margin where blocking genuinely earns money, as the policy blocks more
-(`uv run netlift bias-demo`):
+At a margin where blocking genuinely earns money, as the policy blocks more:
 
 | Block rate | True net value | Dashboard reports |
 |---:|---:|---:|
@@ -41,110 +35,125 @@ At a contribution margin where blocking genuinely earns money, as the policy blo
 | 25% | −₹6,041 | ₹3,244,596 |
 | 45% | **−₹270,226** | ₹5,719,020 |
 
-The reported figure never stops rising. `naive_saving` sums non-negative costs over the blocked
-set, so blocking one more order can only increase it — **its maximum is "block everything", and it
-has no interior optimum at all.**
+The reported figure never stops rising. `naive_saving` sums non-negative costs over the blocked set,
+so blocking one more order can only increase it — **its maximum is "block everything", and it has no
+interior optimum at all.**
 
-That is a property of the metric's definition, not of this data. It holds for any population, base
-rate, margin, or risk model.
+That follows from the metric's *definition*. It holds for any population, base rate, margin, or risk
+model — it does not depend on this simulator being realistic.
 
 So a merchant tuning against it isn't getting a noisy signal. They're getting one that points away
-from the optimum without bound: from **+₹103,991 to −₹270,226**, destroying ₹374,217 of real value,
-while the dashboard congratulates them with a **4.1× improvement**.
+from the optimum without bound: **+₹103,991 → −₹270,226**, destroying ₹374,217, while the dashboard
+reports a **4.1× improvement**.
 
-It may also explain why every vendor in this market converged on the same architecture. If your
-success metric is maximised by blocking more, the product drifts toward blocking more. Nobody has
-to decide that.
+It may also explain why every vendor converged on the same architecture. If your success metric is
+maximised by blocking more, the product drifts toward blocking more. Nobody has to decide that.
 
-## What NetLift does differently
+## What NetLift does
 
-**1. It measures honestly.** A counterfactual evaluation harness — built *before* any model — with a
-randomised, logged exploration arm and off-policy estimators (IPS / SNIPS / doubly-robust). It
-reports four numbers no competitor can:
+**1 · Measures honestly.** A counterfactual harness — built *before* any model — with a randomised,
+logged exploration arm and off-policy estimators. From a decision log alone it recovers a
+false-positive rate of **63.8% [61.2%, 66.7%]** against a true 62.7%. The obvious approach (fit on
+shipped orders, predict on blocked ones) returns an interval **30× narrower** that does not contain
+the truth.
 
-| returns genuinely averted | genuine orders suppressed | contact spend | **net ₹** |
-|---|---|---|---|
+**2 · Decides in rupees, not risk tiers.** Break-even scales with order value while RTO cost stays
+flat, so break-even varies **2.6× more than risk does** — a risk threshold measures along nearly the
+wrong axis. Per-order expected value beats a *well-tuned* threshold by **₹215,337 (4.2σ)** at a 10%
+margin, and ties at 30%. NetLift is worth most to thin-margin merchants; we say so.
 
-From a decision log alone — no counterfactuals, because nobody has those — it recovers a
-false-positive rate of **63.8% [61.2%, 66.7%]** against a true 62.7%. The obvious approach (fit a
-model on shipped orders, predict on the blocked ones) returns an interval **27× narrower** that does
-not contain the truth. Confident, and wrong.
+**3 · Reads the address.** An LLM scores free-text Indian addresses — *"nr Shiv Mandir, opp Gupta
+General Store, bldg 4, 3rd flr"* — where regex fails.
 
-**2. It decides in rupees, not risk tiers.** A ₹399 order and a ₹4,999 order at the same risk are
-*opposite* decisions. NetLift computes per-order expected value on calibrated probabilities:
+**4 · Targets persuadables, not high-risk customers.** Uplift modelling over the intervention set,
+assigned under a contact budget.
 
-```
-block when:  p(RTO) × rto_cost  >  (1 − p(RTO)) × contribution_margin
-```
+## Two of those failed their gates, and we kept the failures
 
-Output is an action with a rupee justification — *"shipping loses ₹142 in expectation; an ₹8
-verification recovers ₹96 of it."*
+Every claim got a gate **before** the code existed. Five gates. **Two failed.**
 
-**3. It reads the address.** Indian addresses are prose — *"nr Shiv Mandir, opp Gupta General Store,
-bldg 4, 3rd flr"*. Razorpay's own risk reasons cite address defects, but no address verification
-exists in the Magic Checkout feature set. This is the one place in the project where an LLM is
-genuinely the right tool.
+| Gate | Claim | Outcome |
+|---|---|---|
+| F1 | The naive metric is roughly right somewhere | not falsified — min overstatement 6.9× |
+| F2 | The estimators can't recover truth | not falsified — IPS/SNIPS/DR all cover |
+| F3 | EV doesn't beat a tuned threshold | not falsified at thin margins; ties at 30% |
+| **ADR-0002** | The address scorer improves the model | **FAILED** — +0.0016 AUC, +₹508 ± 1,931 |
+| **ADR-0008** | Uplift beats propensity targeting | **FAILED** — 4.38 vs 5.58 per ₹100 |
 
-> **And it failed its own gate.** On day one we committed to dropping the address feature if it
-> didn't improve the model. It didn't — **+0.0016 AUC, +₹508 ± 1,931 (0.3σ)** — so it is out of the
-> risk model and stays only as explainability
-> ([ADR-0007](docs/02-architecture/adr/0007-drop-address-features-from-the-model.md)). A
-> pre-registered gate that fails and is honoured says more about the evaluation harness than a
-> feature that quietly helps.
+Both failures were honoured: address features are out of the model
+([ADR-0007](docs/02-architecture/adr/0007-drop-address-features-from-the-model.md)), uplift is not
+deployed ([ADR-0008](docs/02-architecture/adr/0008-uplift-fails-its-gate.md)). Both are enforced by
+tests, so restoring them requires superseding an ADR rather than editing a tuple.
 
-**4. It contacts persuadables, not high-risk customers.** Uplift modelling over the intervention set,
-assigned under a contact budget. Contacting a certain refuser wastes ₹8; so does contacting a
-certain acceptor.
+The plan marked P0 and P1 "never cut" and P1.5 and P2 "cuttable" on day one. **The two cuttable ones
+are exactly the two that failed.**
 
-> **This failed its gate too.** Uplift lost to propensity targeting with a well-chosen channel
-> (4.38 vs 5.58 RTOs prevented per ₹100). An oracle with the true effects wins, so the structure is
-> real and our model cannot reach it
-> ([ADR-0008](docs/02-architecture/adr/0008-uplift-fails-its-gate.md)).
->
-> The by-product is the most actionable finding here, and it needs no machine learning:
-> **switching confirmation calls to WhatsApp at the same budget took propensity targeting from
-> ₹128,425 to ₹355,139 — 2.8×.** A merchant should do that before buying anything.
+### And the best finding needs no machine learning
+
+Building a *fair* baseline for the uplift comparison produced this: switching confirmation contacts
+from **IVR to WhatsApp** at the same budget took propensity targeting from **₹128,425 to ₹355,139**
+— 2.8×. A merchant should do that before buying anything.
 
 ## Honest scope
 
-This project makes claims about measurement validity, so it had better be straight about its own:
+This project makes claims about measurement validity, so it had better be straight about its own.
 
-- **The Razorpay integration is real but bounded.** Test mode gives genuine Orders, Payments,
-  Webhooks and Payment Links, and the demo path runs against them. Razorpay exposes **no
-  RTO-scoring API** — that surface is dashboard-only and read-only — so the logistics and NDR feed
-  is simulated. We are not consuming a Thirdwatch API, and don't imply we are.
-- **The evaluation runs on a simulator, deliberately.** You can only prove an estimator unbiased in
-  a world where the counterfactual is visible. The simulator's marginals are grounded in published
-  Indian logistics data ([sources](docs/00-problem/market-research.md)); every un-grounded parameter
-  is labelled `ASSUMPTION` in [`data/priors.yaml`](data/priors.yaml). The causal structure is
-  published in full in [the DGP doc](docs/01-methodology/simulator-dgp.md).
-- **Some competitive claims are arguments from absence** — a capability isn't in the docs, so we
-  infer it isn't there. Those are labelled as such in the research, and phrased that way in the
-  pitch.
-- **Neither external API has been called for real.** There was no `ANTHROPIC_API_KEY` and no
-  Razorpay test key available during the build, so the LLM scorer ran on its deterministic fallback
-  and the Razorpay path ran on recorded fixtures. Both are implemented and unit-tested — webhook
-  signature verification is real HMAC and fully exercised offline — but neither has touched a live
+- **Neither external API has been called for real.** No `ANTHROPIC_API_KEY` and no Razorpay test key
+  were available during the build, so the address scorer ran on its deterministic fallback and the
+  Razorpay path on recorded fixtures. Both are implemented and unit-tested — **webhook signature
+  verification is real HMAC-SHA256 and fully exercised offline** — but neither has touched a live
   endpoint.
+- **Evaluation runs on a simulator, deliberately.** You can only prove an estimator unbiased where
+  the counterfactual is visible, and no production system anywhere records it. The simulator's
+  marginals are calibrated *numerically* to published Indian logistics data — realised COD RTO rate
+  **0.2604** against a published 0.26, city spread 0.185–0.349 against 0.18–0.35 — and every
+  un-sourced parameter is labelled `ASSUMPTION` in [`data/priors.yaml`](data/priors.yaml). The full
+  causal structure is published in [the DGP doc](docs/01-methodology/simulator-dgp.md).
+- **Both null results are conditional.** They say "we cannot settle this", not "this doesn't work".
+  Each names the number a merchant should measure on their own returns to decide.
+- **Some competitive claims are arguments from absence** — a capability isn't in the docs, so we
+  infer it isn't there. Labelled as such in the research and phrased that way in the pitch.
+- **Two claims are marked UNVERIFIED and barred from the pitch**: the ₹5–10 per-contact cost, and
+  "one action per RTO risk type".
 
-## Documentation
-
-Full design record in [`docs/`](docs/README.md) — problem analysis, methodology, HLD/LLD,
-architecture decision records, runbook, and roadmap. Start with
-[the problem statement](docs/00-problem/problem-statement.md), then
-[build status](docs/03-build/status.md).
-
-## Quickstart
+## Run it
 
 ```bash
 uv sync
-cp .env.example .env     # optional: Razorpay test keys + LLM key
-uv run netlift --help
+uv run netlift verify        # every claim, re-derived. ~8 min, no credentials.
 ```
 
-Setup detail: [`docs/04-operations/setup.md`](docs/04-operations/setup.md).
+Individual pieces:
 
-## Status
+| Command | Shows |
+|---|---|
+| `netlift bias-demo` | The headline, in four acts |
+| `netlift estimators` | Recovering the ledger from a log alone |
+| `netlift decide` | F3: per-order EV vs a tuned risk threshold |
+| `netlift calibration` | Well calibrated where trained, badly where it decides |
+| `netlift address` | The address scorer and the gate it failed |
+| `netlift uplift` | Uplift vs propensity targeting, and the channel finding |
+| `netlift demo` | Signed webhook → verified → decision → Razorpay action |
 
-Under active construction. See [`docs/03-build/status.md`](docs/03-build/status.md) for what
-currently works.
+Dashboard:
+
+```bash
+npm --prefix web install && npm --prefix web run build
+uv run netlift build-artifacts && uv run netlift serve --port 8123
+```
+
+## Documentation
+
+Full design record in [`docs/`](docs/README.md) — problem analysis with sourced claims, methodology,
+HLD/LLD, eight ADRs, runbook, roadmap.
+
+**Start here:** [the problem statement](docs/00-problem/problem-statement.md) ·
+[evaluation protocol](docs/01-methodology/evaluation-protocol.md) ·
+**[what broke and how I got out](docs/03-build/failures.md)** — one entry per build day.
+
+The pattern across those ten entries: **every bug that cost real time was silent and produced
+plausible numbers.** Day 2 calibrated against a 30-sample draw that didn't transfer — a miniature
+version of the exact problem this project criticises. Day 4's estimator got *worse* with more data,
+because it was being compared to a subtly different question. Day 8's baseline already contained the
+answer. Day 12's decisions weren't idempotent, so a retried webhook would have corrupted the
+propensity log everything else rests on. None of them raised an exception.

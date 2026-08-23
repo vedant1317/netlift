@@ -3,14 +3,14 @@
 Everything else is done or in progress. Nothing here blocks the build — the whole project runs,
 tests, and demos with no credentials at all. These are the things I cannot do for you.
 
-Last updated: Day 11 (2026-09-02)
+Last updated: Day 13 (2026-09-04) — build is complete and frozen
 
 ---
 
 ## 🔴 Must happen before submission
 
 ### 1. Create the public GitHub repo and push
-The repo URL is a **submission field**. Currently local-only at `~/Developer/netlift`, 11 commits.
+The repo URL is a **submission field**. Currently local-only at `~/Developer/netlift`, 14 commits.
 
 ```bash
 cd ~/Developer/netlift
@@ -18,12 +18,32 @@ gh repo create netlift --public --source=. --remote=origin --push
 ```
 
 ### 2. Record the 5-minute pitch video
-I'll have a shot-by-shot script with exact commands and timings ready by Day 13
-(`docs/03-build/video-script.md`). Every number in it is reproducible from a clean clone.
+**Script is ready:** [`docs/03-build/video-script.md`](docs/03-build/video-script.md) — shot by
+shot, with exact commands, timings and the words to say. Every number in it reproduces from a clean
+clone (verified 2026-09-04).
+
+Setup before recording:
+```bash
+uv sync
+npm --prefix web install && npm --prefix web run build
+uv run netlift build-artifacts
+uv run netlift serve --port 8123 &
+```
+If you record without the API keys below, **do not claim live Razorpay or Claude calls.** Webhook
+signature verification is real HMAC either way and is worth saying.
 
 ### 3. Submit the form
-Fields: name (**NetLift**) · what it solves · repo URL · 5-min video · "what broke and how I got
-out" (draw from `docs/03-build/failures.md` — 10 entries, one per build day).
+- **Name:** NetLift
+- **What it solves:** first two sections of the README — the incumbent metric has no interior
+  optimum, so optimising it destroys value while reporting improvement.
+- **Repo URL:** from step 1.
+- **Video:** from step 2.
+- **"What broke and how I got out":** [`docs/03-build/failures.md`](docs/03-build/failures.md) has
+  11 entries, one per build day. The through-line, if you want one sentence: *every bug that cost
+  real time was silent and produced plausible numbers.* Strongest three are Day 2 (calibrated
+  against a 30-sample draw that didn't transfer — a miniature version of the problem this project
+  criticises), Day 8 (the baseline already contained the answer), Day 12 (decisions weren't
+  idempotent, so a retried webhook would have corrupted the propensity log everything rests on).
 
 ---
 

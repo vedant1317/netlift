@@ -32,18 +32,23 @@ Built for the **Razorpay AI Buildathon, Track 02 (Risk Manager)**. Solo build, 2
 | [HLD](02-architecture/hld.md) | Components, data flow, key sequences |
 | [LLD index](02-architecture/lld/) | Per-module contracts, invariants, edge cases |
 | [Data model](02-architecture/data-model.md) | Every table and column, and why it exists |
-| [ADRs](02-architecture/adr/) | Every real decision, with the reasoning that produced it |
+| [ADRs](02-architecture/adr/README.md) | Eight decisions, incl. one superseded the same day and two failed gates |
 
 **To run it:**
 
 | Document | What you get |
 |---|---|
+| **`uv run netlift verify`** | **Every claim, re-derived. ~8 min, no credentials.** |
 | [Setup](04-operations/setup.md) | Clean clone → running |
 | [Runbook](04-operations/runbook.md) | Regenerate every figure and number in the pitch |
 | [Razorpay integration](04-operations/razorpay-integration.md) | What test mode does and does not expose |
 
 **Where it goes next:** [roadmap](05-future/roadmap.md) · [cut log](05-future/cut-log.md) ·
 [open questions](05-future/open-questions.md)
+
+**The build itself:** [what broke and how I got out](03-build/failures.md) — one entry per build
+day, including two pre-registered gates that failed and were honoured ·
+[decisions log](03-build/decisions-log.md) · [video script](03-build/video-script.md)
 
 ## The 60-second version
 

@@ -3,7 +3,13 @@
 Every number and figure in the pitch must be regenerable from a clean clone with a fixed seed. This
 file is the mapping from claim → command. It grows as each pillar lands.
 
-## Currently available
+## Start here
+
+| What | Command |
+|---|---|
+| **Every claim, re-derived. ~8 min, no credentials.** | `uv run netlift verify` |
+
+## Individual commands
 
 | What | Command |
 |---|---|
