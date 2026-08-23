@@ -38,11 +38,19 @@ def scn():
 
 @pytest.fixture(scope="session")
 def path(scn):
+    """Always fixture-backed, never the ambient environment.
+
+    `DecisionPath` defaults its adapter to `RazorpayAdapter.from_env()`. Once real test-mode keys
+    exist in .env, that default would make the suite behave differently on a developer's machine
+    than in CI -- and `act()` on a ship decision would create real orders. A test suite whose
+    behaviour depends on ambient credentials is not a test suite.
+    """
     return DecisionPath(
         risk=RiskModel().fit(scn.log_exploring),
         economics=MerchantEconomics(margin_rate=0.10),
         orders=scn.live,
         epsilon=0.10,
+        adapter=RazorpayAdapter(config=None),
     )
 
 
@@ -229,6 +237,12 @@ def test_address_note_is_explainability_only(path, scn) -> None:
     assert not (set(ADDRESS_FEATURES) & set(FEATURES))
 
 
+def test_the_suite_never_uses_ambient_credentials(path) -> None:
+    """Guard the fixture above. If this fails, tests are one call away from real API traffic."""
+    assert path.adapter.config is None
+    assert path.adapter.live is False
+
+
 def test_blocked_orders_make_no_razorpay_call(path, scn) -> None:
     rng = np.random.default_rng(2)
     blocked = next(
@@ -263,3 +277,28 @@ def test_exploration_still_varies_across_orders(path, scn) -> None:
     assert len(blocked_candidates) > 30
     explored = [d for d in blocked_candidates if d.explored]
     assert 0 < len(explored) < len(blocked_candidates)
+
+
+def test_credentials_are_never_rendered() -> None:
+    """Regression for 2026-09-05.
+
+    The default dataclass repr printed `key_secret` in full and it reached a terminal during
+    setup. A credential one careless print away from a log or a screen share will eventually end
+    up in one.
+    """
+    secret = "super-secret-value-do-not-print"
+    config = RazorpayConfig(
+        key_id=f"{TEST_KEY_PREFIX}visible", key_secret=secret, webhook_secret=secret
+    )
+    assert secret not in repr(config)
+    assert secret not in str(config)
+    assert secret not in f"{config}"
+    # the key id is not a secret and stays visible, because it is how you check test vs live
+    assert "rzp_test_visible" in repr(config)
+    assert "<set>" in repr(config)
+    assert config.key_secret == secret  # still usable, just not printable
+
+
+def test_unset_secrets_render_as_unset() -> None:
+    config = RazorpayConfig(key_id=f"{TEST_KEY_PREFIX}abc")
+    assert "<unset>" in repr(config)

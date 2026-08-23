@@ -20,7 +20,7 @@ from typing import Literal
 
 import pandas as pd
 
-from netlift.config import PROJECT_ROOT
+from netlift.config import PROJECT_ROOT  # also loads .env on import
 
 #: Part of the cache key. Bump on ANY prompt edit -- a stale cache after a prompt change is a
 #: silent correctness bug, and the kind nobody notices.

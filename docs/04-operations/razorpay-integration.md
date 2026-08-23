@@ -96,9 +96,20 @@ order.
 `adapters/fixtures.py` carries recorded payloads signed with a fixture secret, so the whole path
 including verification runs offline. `uv run netlift demo` exercises it end to end.
 
-**As of 2026-08-31 there are no Razorpay credentials in this environment**, so the live path is
-implemented and unit-tested but has never called the API. Same status as the LLM path, and stated in
-the README for the same reason.
+**Verified live on 2026-09-05.** With test-mode keys in `.env`, `create_order` and
+`create_payment_link` make genuine API calls — confirmed by creating `order_TTMn75SLt2UYpS`
+(₹1,499.50 → 149,950 paise) and a Payment Link with a real `rzp.io` short URL. `_netlift_fixture`
+is absent from live responses, which is how you tell them apart.
+
+**Inbound webhooks remain fixture-signed.** Receiving a real Razorpay webhook needs a publicly
+reachable URL and a webhook configured in their dashboard. The fixtures stub the *network*, not the
+cryptography: signature verification is the same real HMAC-SHA256 path in both cases, exercised by
+six tests including one that proves re-serialising the body breaks the signature.
+
+**The test suite never uses ambient credentials.** `DecisionPath` defaults its adapter to
+`from_env()`, so once real keys exist the suite would otherwise behave differently on a developer
+machine than in CI — and `act()` on a ship decision would create real orders. Tests pass an explicit
+`RazorpayAdapter(config=None)`, guarded by `test_the_suite_never_uses_ambient_credentials`.
 
 ## Setup
 

@@ -20,6 +20,9 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+# Imported for its side effect: netlift.config loads .env before anything reads os.environ.
+from netlift import config as _config  # noqa: F401
+
 TEST_KEY_PREFIX = "rzp_test_"
 SIGNATURE_HEADER = "X-Razorpay-Signature"
 
@@ -60,9 +63,23 @@ def sign_payload(raw_body: bytes, secret: str) -> str:
 
 @dataclass(frozen=True)
 class RazorpayConfig:
+    """Credentials. Secrets are `repr=False` so they cannot be printed by accident.
+
+    The default dataclass repr printed `key_secret` in full, and it reached a terminal on Day 15
+    during setup. A credential that is one careless print away from a log or a screen share is a
+    credential that will eventually end up in one -- so the type refuses to render it at all.
+    """
+
     key_id: str
-    key_secret: str
-    webhook_secret: str
+    key_secret: str = field(repr=False, default="")
+    webhook_secret: str = field(repr=False, default="")
+
+    def __repr__(self) -> str:
+        return (
+            f"RazorpayConfig(key_id={self.key_id!r}, "
+            f"key_secret={'<set>' if self.key_secret else '<unset>'}, "
+            f"webhook_secret={'<set>' if self.webhook_secret else '<unset>'})"
+        )
 
     def __post_init__(self) -> None:
         if self.key_id and not self.key_id.startswith(TEST_KEY_PREFIX):

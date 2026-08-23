@@ -3,7 +3,7 @@
 Everything else is done or in progress. Nothing here blocks the build — the whole project runs,
 tests, and demos with no credentials at all. These are the things I cannot do for you.
 
-Last updated: Day 13 (2026-09-04) — build is complete and frozen
+Last updated: 2026-09-05 — Razorpay is live; build complete
 
 ---
 
@@ -49,20 +49,15 @@ signature verification is real HMAC either way and is worth saying.
 
 ## 🟡 Would materially improve the submission
 
-### 4. Razorpay **test-mode** API keys → `.env`
-Dashboard → Account & Settings → API Keys, with the mode toggle on **Test**. The `rzp_test_`
-prefix is the check — live keys are refused in code, deliberately.
+### 4. ✅ ~~Razorpay test-mode API keys~~ — DONE 2026-09-05
+Live and verified. `create_order` and `create_payment_link` make genuine test-mode calls.
 
-```
-RAZORPAY_KEY_ID=rzp_test_xxxxxxxx
-RAZORPAY_KEY_SECRET=xxxxxxxx
-RAZORPAY_WEBHOOK_SECRET=xxxxxxxx
-```
+**One thing outstanding:** rotate the key you first pasted. It was printed in plain text during
+setup by a dataclass repr (my bug — now fixed, secrets render as `<set>` and a test enforces it).
+Test key, so the blast radius is nil, but rotate it anyway:
+Dashboard → Account & Settings → API Keys → regenerate, then update `.env`.
 
-The adapter is finished and would light up immediately. Right now the README honestly says the
-live path has never been called. **~5 minutes of your time removes that caveat.**
-
-### 5. `ANTHROPIC_API_KEY` → `.env`
+### 5. `ANTHROPIC_API_KEY` → `.env` *(still open, still optional)*
 Then run `uv run netlift address` once. It populates the address cache, so the LLM path becomes
 demonstrable *and* reproducible from the committed cache. Same caveat removal as above.
 

@@ -13,12 +13,22 @@ from typing import Any
 
 import numpy as np
 import yaml
+from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 PRIORS_PATH = DATA_DIR / "priors.yaml"
+ENV_PATH = PROJECT_ROOT / ".env"
 
 DEFAULT_SEED = 20260905
+
+# Load .env at import, before anything reads os.environ. `override=False` so a real environment
+# variable always beats the file -- the file is a developer convenience, not a source of truth.
+#
+# This was missing until Day 15: python-dotenv was a declared dependency from Day 1 and never
+# called, so a correctly-filled .env did nothing at all. Nothing failed; credentials were simply
+# never seen, and every adapter reported "not configured" exactly as it does with no file present.
+load_dotenv(ENV_PATH, override=False)
 
 
 def get_seed() -> int:

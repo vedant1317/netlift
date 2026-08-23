@@ -98,11 +98,12 @@ from **IVR to WhatsApp** at the same budget took propensity targeting from **₹
 
 This project makes claims about measurement validity, so it had better be straight about its own.
 
-- **Neither external API has been called for real.** No `ANTHROPIC_API_KEY` and no Razorpay test key
-  were available during the build, so the address scorer ran on its deterministic fallback and the
-  Razorpay path on recorded fixtures. Both are implemented and unit-tested — **webhook signature
-  verification is real HMAC-SHA256 and fully exercised offline** — but neither has touched a live
-  endpoint.
+- **Razorpay is live in test mode; the LLM path is not.** Orders and Payment Links are genuine
+  test-mode API calls, verified against a real account. **Inbound webhooks are still fixture-signed**
+  — receiving a real one needs a public URL — but signature verification is real HMAC-SHA256 either
+  way and is exercised by six tests. The address scorer has no `ANTHROPIC_API_KEY` and runs on its
+  deterministic fallback; that path is implemented and unit-tested but unproven against Claude.
+  It changes no conclusion: the scorer failed its gate on *value*, which stands either way.
 - **Evaluation runs on a simulator, deliberately.** You can only prove an estimator unbiased where
   the counterfactual is visible, and no production system anywhere records it. The simulator's
   marginals are calibrated *numerically* to published Indian logistics data — realised COD RTO rate
