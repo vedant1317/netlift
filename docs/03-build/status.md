@@ -3,86 +3,78 @@
 > **Rewrite this file at the end of every working session. Do not append to it.**
 > History lives in [`decisions-log.md`](decisions-log.md) and [`failures.md`](failures.md).
 
-- **Last updated:** 2026-09-03, end of Day 12
-- **Days elapsed:** 12 of 14 · **Deadline:** 2026-09-05
-- **Overall:** 🟢 **Feature-complete and frozen.** Days 13–14 are writeup, video and submission.
+- **Last updated:** 2026-09-05, Day 14 — **deadline day**
+- **Overall:** ✅ **Complete.** Everything I can do is done. What remains needs the human:
+  [YOUR-TODO.md](../../YOUR-TODO.md).
 
-## Where we are
+## State
 
-Everything builds, runs, and is verifiable from a clean clone with **no credentials**:
-
-```bash
-uv run netlift verify      # runs every claim, ~8 minutes
+```
+uv sync && uv run netlift verify     →  All 8 steps passed in 6.5 min, no credentials
 ```
 
-Eight steps: the full test suite, then each headline result re-derived rather than read from a
-file. It ends by stating that two of five pre-registered gates failed and were honoured.
+150 tests, ruff clean, 41 documentation files with every internal link resolving, 15 commits.
+Verified reproducing **figure for figure from a clean clone** on 2026-09-04.
 
-The dashboard is built and served from one process (`uv run netlift serve --port 8123`), verified
-rendering in a real browser across all five screens.
+## What the project says
 
-## What the project says, in order
+1. **The incumbent metric has no interior optimum.** `naive_saving` sums non-negative costs over
+   the blocked set, so its maximum is "block everything". Parameter-free — it follows from the
+   definition, not from this simulator. Following it destroys ₹374,217 while reporting 4.1×
+   improvement.
+2. **The honest ledger is recoverable** from a decision log alone via a logged exploration arm:
+   false-positive rate **63.8% [61.2%, 66.7%]** against a true 62.7%. The obvious approach returns
+   an interval 30× narrower that does not contain the truth.
+3. **Per-order EV beats a tuned risk threshold** by ₹215,337 (4.2σ) at thin margins, ties at 30%.
+   Break-even varies 2.6× more than risk, so a risk threshold measures along nearly the wrong axis.
+4. **Two of five pre-registered gates failed and were honoured** — the address scorer
+   ([ADR-0007](../02-architecture/adr/0007-drop-address-features-from-the-model.md)) and uplift
+   targeting ([ADR-0008](../02-architecture/adr/0008-uplift-fails-its-gate.md)). The two pillars
+   the plan marked cuttable on day one are exactly the two that failed.
+5. **The best finding needs no model:** IVR → WhatsApp took propensity targeting from ₹128,425 to
+   ₹355,139.
 
-1. **The incumbent metric has no interior optimum.** `naive_saving` sums non-negative costs over the
-   blocked set, so its maximum is "block everything". Parameter-free — it follows from the
-   definition. Following it destroys ₹374,217 while reporting a 4.1× improvement.
-2. **The honest ledger is recoverable** from a decision log alone, via a logged exploration arm:
-   false-positive rate 63.8% [61.2%, 66.7%] against a true 62.7%.
-3. **Per-order EV beats a tuned risk threshold** at thin margins (+₹215,337, 4.2σ) and ties at 30%.
-   Break-even varies 2.6× more than risk does, so a risk threshold measures along nearly the wrong
-   axis.
-4. **Two pillars failed their gates and were dropped** — the address scorer and uplift targeting.
-5. **The best single finding needs no model:** switching confirmation calls IVR → WhatsApp took
-   propensity targeting from ₹128,425 to ₹355,139.
+## Shipped
 
-## Done and verified
-
-| Item | Verified by |
+| | |
 |---|---|
-| **Days 1–11** — harness, decision engine, adapters, dashboard | 148 tests |
-| `netlift verify` — re-derives every claim end to end | manual run, 8/8 |
-| Decisions are **idempotent per order** | `test_the_same_order_always_gets_the_same_decision` |
-| Exploration still varies across orders | `test_exploration_still_varies_across_orders` |
-| `docs/05-future/` complete — roadmap, cut log, open questions | — |
-| **150 tests pass, ruff clean** | `uv run pytest` |
+| `sim/` | Causal simulator, counterfactuals visible, calibrated numerically to published base rates |
+| `eval/` | Naive metric, oracle ledger, four off-policy estimators, F3 and P2 comparisons |
+| `models/` | Risk model + calibration diagnostics (deliberately not applied — ADR-0005) |
+| `decide/` | Per-order economics, EV policy, honest bucket tuner |
+| `llm/` | Address scorer + real deterministic fallback (features dropped — ADR-0007) |
+| `uplift/` | T-learner + budget assignment (not deployed — ADR-0008) |
+| `adapters/` | Razorpay test mode, real HMAC webhook verification, recorded fixtures |
+| `pipeline.py` | Webhook → verify → score → decide → act, idempotent per order |
+| `api/` + `web/` | FastAPI + React dashboard, five screens, one process |
+| `docs/` | 41 files: problem, methodology, HLD/LLD, 8 ADRs, runbook, roadmap, 11 failure entries |
 
-## In flight
+## Known limitations (accepted and stated, not fixed)
 
-Nothing. The build is frozen — Days 13–14 are writeup and submission only.
+- **Neither external API called live** — no Razorpay key, no `ANTHROPIC_API_KEY`. Webhook signature
+  verification is real HMAC and fully exercised offline. Stated in the README.
+- **Both null results are conditional** on parameters we chose, and each names the number a merchant
+  should measure to decide. They say "we cannot settle this", not "this doesn't work".
+- ₹5–10 contact cost and "one action per RTO risk type" remain **UNVERIFIED** and barred from the
+  pitch.
+- Dashboard bundle 607 kB (Recharts). `netlift priors` skips values without a `value`/`low` key.
+  Two analyses hardcode rng seed 77. AUC comparison dropped from the pitch rather than reconciled
+  late.
 
-## Next — Day 13 (4 Sep): the submission
+## The one lesson, if there is one
 
-1. **README final pass** — it is the judge's first screen and has grown organically.
-2. **`docs/03-build/video-script.md`** — shot-by-shot, with exact commands and timings.
-3. **Docs consistency pass** — every link resolves, every LLD matches shipped code, `setup.md`
-   works from a clean clone.
-4. **Clean-clone test** — fresh directory, `uv sync`, `netlift verify`. If it fails there, the repo
-   URL is worthless.
+Eleven failure entries, one per build day. **Every bug that cost real time was silent and produced
+plausible numbers.** Day 2 calibrated against a 30-sample draw that did not transfer — a miniature
+version of the exact problem this project criticises. Day 4's estimator got worse with more data
+because it was compared against a subtly different question. Day 8's baseline already contained the
+answer. Day 12's decisions were not idempotent, so a retried webhook would have corrupted the
+propensity log that everything else rests on. None raised an exception.
 
-## Known-broken / rough edges (accepted, not fixing)
+They were caught because the numbers had to agree with each other, and because two of them were
+gates set before the code existed. That is what the harness is for.
 
-- Neither external API exercised live — no Razorpay key, no `ANTHROPIC_API_KEY`. Stated in the
-  README. See [YOUR-TODO.md](../../YOUR-TODO.md).
-- ₹5–10 contact cost and "one action per RTO risk type" remain **UNVERIFIED** and are barred from
-  the pitch.
-- Dashboard bundle is 607 kB, almost all Recharts. Fine for a local demo.
-- `netlift priors` skips nested values without a `value`/`low` key. Cosmetic.
-- `block_rate_sweep` and `margin_sensitivity` hardcode rng seed 77.
-- Test suite ~6 min; `-m slow` adds more.
-- Model AUC 0.588 held-out on shipped orders vs the incumbent replica's 0.608 on the full
-  population — different evaluation sets. **Decision: drop the comparison from the pitch** rather
-  than reconcile it late.
+## Remaining — human only
 
-## Schedule check
-
-| Phase | Days | Status |
-|---|---|---|
-| A — Instrument before model | 23–27 Aug | ✅ complete |
-| B — Decision engine | 28–31 Aug | ✅ complete |
-| C — Uplift + surface | 1–3 Sep | ✅ complete |
-| D — Ship | 4–5 Sep | 🟡 next |
-
-## Blocked on the human
-
-See **[YOUR-TODO.md](../../YOUR-TODO.md)** — the single list. Summary: push to GitHub, record the
-video, submit. Optionally add the two API keys to remove the "never called live" caveat.
+**[YOUR-TODO.md](../../YOUR-TODO.md)**: push to GitHub · record the video
+([script ready](video-script.md)) · submit. Optionally add the two API keys to remove the
+"never called live" caveat.
