@@ -708,3 +708,41 @@ Day 7 the bucket bar was tuned badly. Day 8 the baseline already knew the answer
 was denied a choice mine was allowed. Three different mechanisms, one habit: **I build the thing I
 want to win first, and the comparison second, and the comparison inherits whatever the first one
 happened to need.**
+
+---
+
+## 2026-09-03 · Day 12
+
+### The same order got two different answers
+
+**What broke.** I added `netlift verify` — one command that re-runs every claim for a judge — and
+the first step failed: `test_api_and_cli_decide_identically`, which had passed in isolation an hour
+earlier.
+
+**What was actually wrong.** `DecisionPath.decide` fell back to `np.random.default_rng()` when given
+no generator. So the exploration coin was re-rolled on every call. For an order near the block
+threshold, two identical requests could return **ship** and **block**.
+
+The test caught it as a mismatch between the API and a direct call. That framing hid the real
+problem, which is worse than a test disagreement: **Razorpay retries webhooks.** A retried delivery
+would have re-rolled exploration, produced a second action for one order, and logged a propensity
+that described neither. The honest ledger is built on those propensities. And a judge refreshing the
+dashboard would have watched a decision change.
+
+**How I got out.** Seeded the per-order generator from `sha256(global_seed:order_id)`. The same order
+now always gets the same decision, stable across processes and runs, while exploration still varies
+across orders — both asserted, because "make it deterministic" has a trivial wrong solution that
+never explores.
+
+**What it actually changed.** This is idempotency, and I had not thought about it once in nine days
+of building an integration that receives retried webhooks. Every failure this fortnight has been
+silent, and this one was heading for the most expensive kind of silence: it would have corrupted the
+propensity log, which is the single input the entire measurement story depends on. Nothing would
+have looked wrong. The ledger would have kept producing plausible numbers.
+
+It surfaced only because I wrote a command whose whole purpose is to run everything at once. The
+per-module tests each passed; the interaction did not.
+
+**Lesson.** A test named after a *symptom* ("API and CLI agree") can be pointing at a *property*
+("decisions are idempotent") that matters far more than the symptom. When a test fails, ask what
+property it was accidentally checking.

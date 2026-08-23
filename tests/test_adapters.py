@@ -235,3 +235,31 @@ def test_blocked_orders_make_no_razorpay_call(path, scn) -> None:
         d for o in scn.live["order_id"].head(500) if (d := path.decide(o, rng)).action == "block"
     )
     assert path.act(blocked)["razorpay_call"] is None
+
+
+def test_the_same_order_always_gets_the_same_decision(path, scn) -> None:
+    """Regression for 2026-09-03.
+
+    Razorpay retries webhooks. Re-rolling the exploration coin on a retry would produce two
+    different actions for one order, and a logged propensity that describes neither. It also
+    made the dashboard change its answer on refresh.
+    """
+    order_id = scn.live["order_id"].iloc[7]
+    first = path.decide(order_id)
+    second = path.decide(order_id)
+    assert first.action == second.action
+    assert first.explored == second.explored
+    assert first.propensity == second.propensity
+
+    raw, sig = make_webhook("order.paid", order_id, 500.0)
+    _, from_webhook = path.handle_webhook(raw, sig)
+    assert from_webhook.action == first.action
+
+
+def test_exploration_still_varies_across_orders(path, scn) -> None:
+    """Per-order determinism must not collapse into 'never explore' or 'always explore'."""
+    decisions = [path.decide(o) for o in scn.live["order_id"].head(600)]
+    blocked_candidates = [d for d in decisions if d.ev_ship < 0]
+    assert len(blocked_candidates) > 30
+    explored = [d for d in blocked_candidates if d.explored]
+    assert 0 < len(explored) < len(blocked_candidates)

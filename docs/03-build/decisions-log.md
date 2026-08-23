@@ -281,3 +281,32 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
 - **Reported both metrics.** RTOs per ₹100 is the pre-registered gate but rewards underspending;
   net rupees is the honest secondary. Uplift lost on both, so the distinction did not rescue
   anything — but it would have mattered and is worth stating.
+
+---
+
+## 2026-09-02 — Day 11
+
+- **No database** ([data-model.md](../02-architecture/data-model.md)), resolving a Day 6 deferral.
+  Everything regenerates from a seed; a database adds a service and a second source of truth.
+- **Dashboard numbers are precomputed, not live.** Computing them per request would be slow and
+  non-deterministic across reloads — a judge refreshing the page would watch the numbers move,
+  which for a demo about honest measurement would be an unfortunate irony.
+- **A missing artifact returns 503 with the build command**, never a number computed a second way.
+- **The Gates screen exists to show the two failures.** Burying them would undercut the rest.
+- **Error boundary renders the stack**, because a blank panel is the worst failure mode for a
+  dashboard about honest measurement.
+
+## 2026-09-03 — Day 12
+
+- **Decisions are idempotent per order**, seeded from `sha256(seed:order_id)`. Razorpay retries
+  webhooks; re-rolling exploration would log a propensity describing neither action
+  ([failures.md](failures.md#2026-09-03--day-12)).
+- **Cut P3 (root-cause attribution) as planned.** It needs a logistics feed that does not exist, and
+  a third half-built pillar adds noise rather than evidence after two honest negatives.
+- **Added `netlift verify`** — one command that re-derives every claim rather than reading any from
+  a file. This is the command to hand a judge, and it is what surfaced the idempotency bug.
+- **Dropping the AUC comparison** between our model (0.588, shipped-only) and the incumbent replica
+  (0.608, full population) from the pitch. Different evaluation sets; reconciling it late is worse
+  than not claiming it.
+- **Build frozen after Day 12.** Days 13–14 are writeup and submission, deliberately, so the last
+  48 hours are not spent debugging.

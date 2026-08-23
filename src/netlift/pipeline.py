@@ -11,6 +11,7 @@ is what makes the honest ledger computable later.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -18,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from netlift.adapters.razorpay import RazorpayAdapter, WebhookEvent
+from netlift.config import get_seed
 from netlift.decide.economics import MerchantEconomics
 from netlift.llm.address import AddressAssessment, LLMAddressScorer
 from netlift.models.risk import RiskModel
@@ -77,8 +79,15 @@ class DecisionPath:
             self.address_scorer = LLMAddressScorer()
 
     def decide(self, order_id: Any, rng: np.random.Generator | None = None) -> Decision:
-        """Score one order and choose an action, with the exploration arm applied."""
-        rng = rng or np.random.default_rng()
+        """Score one order and choose an action, with the exploration arm applied.
+
+        With no `rng`, the exploration draw is seeded from the order id, so **the same order
+        always gets the same decision**. That matters twice over: Razorpay retries webhooks, and
+        a retry that re-rolled the exploration coin would produce two different actions for one
+        order and a propensity that describes neither. It also means a judge refreshing the
+        dashboard sees a stable answer.
+        """
+        rng = rng if rng is not None else self._rng_for(order_id)
         row = self._by_id.loc[[str(order_id)]].reset_index()
 
         p = float(self.risk.score(row)[0])
@@ -119,6 +128,11 @@ class DecisionPath:
             address_text=address_text,
             address=assessment,
         )
+
+    def _rng_for(self, order_id: Any) -> np.random.Generator:
+        """A per-order generator, stable across processes and runs."""
+        digest = hashlib.sha256(f"{get_seed()}:{order_id}".encode()).digest()[:8]
+        return np.random.default_rng(int.from_bytes(digest, "big"))
 
     @staticmethod
     def _justify(
