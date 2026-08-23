@@ -1,99 +1,113 @@
 # Build status — THE RESUME POINT
 
 > **Rewrite this file at the end of every working session. Do not append to it.**
-> It describes the present, not the history. History lives in
-> [`decisions-log.md`](decisions-log.md) and [`failures.md`](failures.md).
+> History lives in [`decisions-log.md`](decisions-log.md) and [`failures.md`](failures.md).
 
-- **Last updated:** 2026-08-24, end of Day 2
-- **Days elapsed:** 2 of 14 · **Deadline:** 2026-09-05
-- **Overall:** 🟢 on schedule
+- **Last updated:** 2026-08-25, end of Day 3
+- **Days elapsed:** 3 of 14 · **Deadline:** 2026-09-05
+- **Overall:** 🟢 on schedule, ahead on the argument
 
 ## Where we are
 
-The **simulator is built and grounded**. It generates COD orders in which every counterfactual is
-visible — what each order would do under ship, block, and each of four interventions — with
-marginals calibrated numerically to published Indian logistics base rates.
+**The core claim is now demonstrated, not asserted.** The incumbent policy has been replicated from
+Razorpay's documented risk reasons, deployed on simulated orders, and measured two ways: as the
+dashboard would measure it, and as the truth actually is.
 
-Still no risk model, by design ([ADR-0001](../02-architecture/adr/0001-build-eval-harness-before-model.md)).
-Next comes the incumbent-policy replica and the naive metric it produces, then the estimators.
+Headline (n=60,000, 18% block rate):
+
+| | |
+|---|---|
+| Dashboard reports | **+₹2,269,847 saved** |
+| Charitable variant (risk-weighted) | +₹858,916 |
+| Truth (oracle) | **−₹1,480,579** |
+| False-positive rate | **62.7%** |
+
+**Read the framing carefully before quoting it.** The *sign* of the true figure depends on
+contribution margin, which is an `ASSUMPTION`. The defensible claim is the invariance: true net
+value changes sign across a plausible margin range while the dashboard figure does not move at all.
+See [failures.md, Day 3](failures.md#2026-08-25--day-3) — this was nearly a serious overclaim.
+
+Second finding, and possibly the better one: under a **perfect** risk model, blocking 18% still
+gives a **54.3%** false-positive rate. False positives are not a model-quality problem.
+
+Still no NetLift risk model — by design ([ADR-0001](../02-architecture/adr/0001-build-eval-harness-before-model.md)).
 
 ## Done and verified
 
 | Item | Verified by |
 |---|---|
-| **Day 1** — repo, toolchain, `docs/00-problem/` in full, priors, ADR-0001/0002 | `uv run netlift priors` |
-| `sim/world.py` — causal DGP with coupled potential outcomes | 18 tests |
-| `sim/ground.py` — numeric calibration to published base rates + validation | `uv run netlift simulate` |
-| Calibration solved, not tuned: **β₀ = −2.6207, σ_city = 0.3140** | `test_calibration_is_solved_not_hardcoded` |
-| Realised COD RTO rate **0.2604** vs sourced 0.26 | `test_marginal_rto_matches_published_rate` |
-| City spread **0.185 → 0.349** vs sourced 0.18–0.35 | `test_city_spread_matches_published_range` |
-| Prepaid conversion collapses RTO to **0.019** vs sourced 0.02 | `test_prepaid_conversion_collapses_rto` |
-| Heterogeneous treatment effects incl. sleeping dogs (**+0.162**) | `test_sleeping_dogs_have_adverse_effect` |
-| No latent leakage into the model-facing feature frame | `test_no_latent_leakage` |
-| Calibration transfers to unseen samples | `test_calibration_transfers_to_fresh_samples` |
-| Calibration cached with auto-invalidating fingerprint (9.5s → 0.2s) | timed |
-| `netlift simulate` CLI with a pass/fail grounding table | manual run |
-| ADR-0003, `simulator-dgp.md`, `lld/sim.md` | written before the code |
-| **18 tests pass, ruff clean** | `uv run pytest` |
+| **Days 1–2** — repo, docs, priors, calibrated simulator with visible counterfactuals | 18 tests |
+| `sim/policies.py` — incumbent replica, exploration arm, **decision log** | 17 more tests |
+| Decision log leaks no potential outcomes | `test_decision_log_contains_no_potential_outcomes` |
+| Deterministic incumbent has zero overlap; ε-arm restores it | `test_deterministic_policy_has_no_overlap` |
+| Propensity stored as sampled, never recomputed | `test_logged_propensity_matches_the_sampled_action` |
+| Replica is a fair strawman: AUC **0.608** vs oracle ceiling **0.677** | `test_replica_scorer_is_a_fair_strawman` |
+| `eval/naive.py` — both readings of the dashboard metric | — |
+| Naive metric can never understate (structural) | `test_naive_metric_can_never_understate` |
+| Dashboard metric invariant to margin | `test_dashboard_metric_is_invariant_to_margin` |
+| False-positive floor >35% even with a perfect model | `test_false_positives_are_not_a_model_quality_problem` |
+| `eval/ledger.py` — oracle four-number ledger + sensitivity analyses | 4 tests |
+| `netlift incumbent` CLI — the money slide, v1 | manual run |
+| `causal-framing.md`, `hld.md`, `lld/eval.md` | written before the code |
+| **35 tests pass, ruff clean** | `uv run pytest` |
 
 ## In flight
 
-Nothing mid-edit. Day 2 closed cleanly.
+Nothing mid-edit. Day 3 closed cleanly.
 
-## Next — Day 3 (25 Aug): the incumbent policy and the naive metric
+## Next — Day 4 (26 Aug): the estimators
 
-**Docs first:** `01-methodology/causal-framing.md`, first draft of `02-architecture/hld.md`.
+**Docs first:** `01-methodology/estimators.md` — derivations, assumptions, and explicitly what each
+estimator *cannot* tell you.
 
-Then `src/netlift/sim/policies.py`:
+Then `src/netlift/eval/estimators.py`:
 
-1. **Incumbent-policy replica** — a risk-bucket blocker reconstructed from Razorpay's *documented*
-   risk reasons (address defects, low prepaid history, high-RTO ZIP). Not their model; their
-   documented logic. It must **log propensities at decision time** — without those the off-policy
-   estimators on Day 4 have nothing to work with.
-2. **`eval/naive.py`** — compute "Cost Saved by COD Intelligence" exactly as the dashboard does:
-   every blocked order scored as an averted RTO. This is the strawman the whole project beats.
-3. The ε-exploration arm: ship a logged fraction of high-risk orders anyway.
+1. **IPS** and **SNIPS** — inverse propensity weighting over the exploration arm.
+2. **Doubly-robust** — outcome model + IPS correction; unbiased if *either* is right.
+3. **Lakkaraju contraction** — compares against the incumbent policy directly.
+4. Bootstrap confidence intervals on all of them.
 
-**Acceptance for Day 3:** the naive metric produces a large, confident, *wrong* number on the
-simulated population — and because the simulator knows the truth, we can already say by how much.
-That number is the first version of the money slide.
+**The hard constraint:** `estimators.py` may import from the decision log and nothing else. A test
+must assert it never touches a potential outcome. That separation is what makes Day 5's validation
+mean anything.
+
+**Acceptance for Day 4:** each estimator recovers the oracle ledger's `net_rupees` within tolerance,
+from the log alone. Estimators that fail their own unbiasedness test do not go in the pitch.
 
 ## Known-broken / rough edges
 
-- `uv run netlift priors` still skips nested values without a `value`/`low` key, so
-  `economics.contact_cost` and `rto_cost_components` don't render. Cosmetic; fix Day 7.
-- Two claims in `market-research.md` remain **UNVERIFIED** and barred from the pitch: the ₹5–10
-  per-contact cost, and "one action per RTO risk type".
-- Simulator has no temporal dynamics, no fraud typology, and address defects are flags rather than
-  text. Free-text addresses land Day 8 with the LLM scorer. All documented in
-  [simulator-dgp.md §6](../01-methodology/simulator-dgp.md).
-- `test_calibration_raises_rather_than_fudging` constructs a config via `__class__(...)`, which is
-  clumsy. Tidy when convenient.
+- `netlift priors` still skips nested values without a `value`/`low` key. Cosmetic; fix Day 7.
+- ₹5–10 contact cost and "one action per RTO risk type" remain **UNVERIFIED**, barred from the pitch.
+- `margin_sensitivity` re-runs `log_decisions` per margin rate with a hardcoded rng seed (77).
+  Correct but inelegant; the seed should come from the scenario.
+- No temporal dynamics, no fraud typology, address defects are flags not text (Day 8).
+- Contact/intervention actions exist in the simulator but no policy chooses them yet — that arrives
+  with P2 on Day 10. `contact_spend` is currently always ₹0.
 
 ## Verify current state in one command
 
 ```bash
-uv sync && uv run pytest && uv run netlift simulate --n 50000
+uv sync && uv run pytest && uv run netlift incumbent
 ```
 
-Expect 18 passing tests and a grounding table where every row reads OK.
+Expect 35 passing tests and four tables ending in the false-positive floor.
 
 ## Schedule check
 
 | Phase | Days | Status |
 |---|---|---|
-| A — Instrument before model | 23–27 Aug | 🟢 Day 2/5 done |
+| A — Instrument before model | 23–27 Aug | 🟢 Day 3/5 done |
 | B — Decision engine | 28–31 Aug | ⚪ not started |
 | C — Uplift + surface | 1–3 Sep | ⚪ not started |
 | D — Ship | 4–5 Sep | ⚪ not started |
 
 **Next hard checkpoint — 27 Aug:** if the bias demonstration isn't producing a clean number by end
-of day, cut P2 (uplift) entirely. Do not negotiate with this checkpoint.
+of day, cut P2 (uplift). Current read: the oracle half already works, so the risk is concentrated in
+the estimators landing on Day 4.
 
 ## Blocked on the human (not on code)
 
-- [ ] Generate **Razorpay test-mode** API keys → `.env`. Needed by Day 9.
-- [ ] Set `ANTHROPIC_API_KEY` → `.env`. Needed by Day 8; deterministic fallback exists.
-- [ ] Kaggle logistics dataset → `data/raw/`. Optional — `priors.yaml` already carries the published
-      base rates the simulator consumes, and Day 2 proved they calibrate.
+- [ ] Razorpay **test-mode** API keys → `.env`. Needed by Day 9.
+- [ ] `ANTHROPIC_API_KEY` → `.env`. Needed by Day 8; deterministic fallback exists.
+- [ ] Kaggle logistics dataset → `data/raw/`. Optional; priors already calibrate.
 - [ ] Create the public GitHub repo and push.

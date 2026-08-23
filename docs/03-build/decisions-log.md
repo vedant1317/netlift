@@ -63,3 +63,30 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
   makes the demo's feature-importance chart a lie.
 - **Tier correlates with the latent city effect but is not identical to it** (`tier_noise = 0.85`).
   A perfect proxy would hand the model the answer; no correlation at all would be unrealistic.
+
+---
+
+## 2026-08-25 — Day 3
+
+- **The headline is the metric's invariance, not its sign.** True net value changes sign across a
+  plausible margin range; the dashboard figure does not move. This replaced a stronger-sounding but
+  indefensible claim — see [failures.md](failures.md#2026-08-25--day-3).
+- **Implemented two readings of the dashboard metric, not one.** `naive_blocked_count` is the
+  literal reading; `naive_risk_weighted` is what a competent vendor would actually ship. Beating
+  only the dumb version would be a strawman, and the charitable version is biased for the same
+  structural reason — no term for forgone margin.
+- **The incumbent's initial model is trained on fully observed history.** Before COD Intelligence
+  existed, everything shipped. This matters for fairness: the incumbent is not born corrupted by
+  selective labels, the bias enters on *retraining*. Modelling it otherwise would be rigging.
+- **The exploration arm only randomises block → ship.** Orders the policy already ships need no
+  exploration (outcome observed), and `V(block) = 0` is known analytically. The estimation problem
+  is one unknown on one subset, which is why `DecisionLog` is as thin as it is.
+- **`V(block) = 0` exactly, not approximately.** No goodwill penalty, no customer-lifetime effect.
+  Both are real and both are unmeasurable here; assuming zero is the conservative choice *against*
+  our own argument, since it makes blocking look better than it probably is.
+- **`false_positive_floor` uses the true `p(RTO)` as an oracle policy.** Shows the floor is a
+  property of the population, not of the model. This became the day's strongest finding.
+- **`LOG_COLUMNS` is an allowlist, not a denylist.** A new simulator column cannot accidentally
+  reach the estimators; it has to be added deliberately.
+- **Kept `margin_sensitivity` in `ledger.py` rather than a new module.** It is an oracle analysis
+  and belongs behind the same boundary. Revisit if `ledger.py` grows past ~200 lines.

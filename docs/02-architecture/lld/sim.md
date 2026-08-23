@@ -13,7 +13,32 @@ structural equations are in [simulator-dgp.md](../../01-methodology/simulator-dg
 |---|---|
 | `world.py` | `WorldConfig`, `generate()` — the DGP and potential outcomes |
 | `ground.py` | Calibrating free parameters to published base rates; validation; result caching |
-| `policies.py` | Incumbent risk-bucket policy + logged propensities (**Day 3**) |
+| `policies.py` | Incumbent replica, exploration arm, and the decision log |
+
+### `policies.py` contract
+
+```python
+INCUMBENT_FEATURES: tuple[str, ...]   # only Razorpay's *documented* risk reasons
+LOG_COLUMNS: tuple[str, ...]          # everything a DecisionLog may contain
+
+class IncumbentScorer:                # logistic regression fitted on fully observed history
+class ShipAllPolicy:                  # the pre-intelligence world; generates that history
+class IncumbentPolicy:                # score -> threshold -> block. Deterministic.
+    @classmethod at_block_rate(scorer, df, block_rate) -> IncumbentPolicy
+class ExploringPolicy:                # incumbent + logged epsilon arm on would-block orders
+
+def add_city_history_features(df, history) -> pd.DataFrame
+def log_decisions(policy, df, cfg, rng) -> pd.DataFrame   # THE SEAM
+```
+
+**`log_decisions` is the seam between simulation and evaluation.** It emits only what a production
+system could record: action, propensity as sampled, the single revealed outcome, and economics.
+Every potential outcome stays behind it. Guarded by
+`test_decision_log_contains_no_potential_outcomes`.
+
+The incumbent is deliberately a *fair* replica, not a weak one — it reaches AUC 0.608 against an
+oracle ceiling of 0.677. Beating a strawman would prove nothing
+(`test_replica_scorer_is_a_fair_strawman`).
 
 ## Public contract
 

@@ -115,3 +115,83 @@ calibrate against it, you have fitted the sample. And: check that a fitted thing
 was not fitted on — which is, with some irony, the exact failure mode this entire project exists to
 criticise. I built a miniature version of the selective-labels problem into my own simulator on day
 two and did not notice until the numbers disagreed.
+
+---
+
+## 2026-08-25 · Day 3
+
+### I almost shipped a headline that was an artifact of my own assumption
+
+**What broke.** Not code. The argument.
+
+The incumbent replay produced exactly the result the project was hoping for, and it was
+spectacular:
+
+```
+Dashboard reports    +Rs 2,269,847 saved
+Truth                -Rs 1,480,579 lost
+False-positive rate           62.7%
+```
+
+A sign flip. The dashboard claims you saved ₹2.27M; you actually destroyed ₹1.48M of value. I
+wrote it down as the headline slide and started building the CLI around it.
+
+**What I thought was right.** That I had demonstrated COD Intelligence loses merchants money.
+
+**What was actually wrong.** The sign of that number is controlled by `contribution_margin_rate`,
+which is **0.30 in `priors.yaml` and is labelled `ASSUMPTION`** — I made it up. I had labelled it
+honestly on Day 1 and then, two days later, built a headline on top of it as if it were sourced.
+
+The arithmetic is not subtle once you look. Blocking pays only when
+
+```
+p(RTO) × rto_cost  >  (1 − p(RTO)) × margin
+```
+
+At a 30% margin on a mean order of ~₹1,187, margin is ~₹356 against an RTO cost of ~₹210, so
+blocking is correct only above **p(RTO) = 0.63**. Almost nothing in a population with a 26% base
+rate clears that. Of course blocking 18% of orders destroyed value — I had assumed a margin that
+made blocking almost never correct.
+
+**How I got out.** Swept the margin rate instead of asserting one:
+
+```
+margin   break-even p(RTO)      true net      dashboard says
+   10%               0.361      + 71,680          +2,269,847
+   15%               0.459      -316,384          +2,269,847
+   20%               0.531      -704,450          +2,269,847
+   30%               0.629    -1,480,579          +2,269,847
+   40%               0.694    -2,256,709          +2,269,847
+```
+
+The truth changes sign across a plausible range of merchant economics. **The dashboard figure does
+not move at all.**
+
+**What it actually changed.** The finding got weaker and the argument got much stronger.
+
+The claim is no longer "COD Intelligence loses money" — which was unfalsifiable marketing dressed
+as a result, and which a Razorpay judge would have dismantled in one question by asking where the
+margin number came from. The claim is now:
+
+> The reported metric is **invariant to the quantity that determines whether the decision was
+> correct.** It returns the same rupee figure whether the policy earned or destroyed value.
+
+That is a statement about the metric's structure rather than about anyone's P&L, it survives any
+choice of margin, and it is a much better argument for per-order expected value (P1) than the
+sensational version was.
+
+I also stopped to check whether my replica scorer was a strawman, since a weak incumbent would have
+inflated the result the same way. It scores **AUC 0.608 against an oracle ceiling of 0.677** — the
+ceiling is low because RTO is genuinely stochastic, and the replica captures most of the available
+signal. Fair fight.
+
+That check produced the day's best finding by accident: under a **perfect** risk model, blocking 18%
+of orders still yields a **54.3%** false-positive rate (against 62.7% for the replica). False
+positives are not a model-quality problem. p(RTO) is simply never close to 1 for most of the
+population, so no quantity of extra features moves that floor. Only changing the decision *rule*
+does.
+
+**Lesson.** Label your assumptions on day one, then check on day three whether you have started
+quoting them as findings. The failure mode is not making an assumption — it is forgetting you did.
+Three tests now enforce the corrected framing: `test_dashboard_metric_is_invariant_to_margin`,
+`test_false_positives_are_not_a_model_quality_problem`, and `test_replica_scorer_is_a_fair_strawman`.
