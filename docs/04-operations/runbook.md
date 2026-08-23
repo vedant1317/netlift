@@ -18,6 +18,7 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | Generate + validate the simulated population | `uv run netlift simulate --n 50000` |
 | Write the population to disk | `uv run netlift simulate --n 50000 --out data/processed/pop.parquet` |
 | **THE HEADLINE — the frozen money slide** | `uv run netlift bias-demo` |
+| **The feedback loop: what the metric does over time** | `uv run netlift feedback-loop` |
 | Incumbent replay: ledger, margin sensitivity, FP floor | `uv run netlift incumbent` |
 | **Estimators scored against the oracle** | `uv run netlift estimators` |
 | **Calibration under selective labels** | `uv run netlift calibration` |
@@ -29,7 +30,7 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | Precompute every dashboard number | `uv run netlift build-artifacts` |
 | **Serve the dashboard** | `uv run netlift serve --port 8123` |
 | Estimators at a different exploration rate | `uv run netlift estimators --epsilon 0.05` |
-| Full test suite (157 tests, ~6 min) | `uv run pytest` |
+| Full test suite (168 tests, ~7 min) | `uv run pytest` |
 | Slow tests (full-scale populations) | `uv run pytest -m slow` |
 
 ## Scheduled

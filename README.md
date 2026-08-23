@@ -49,6 +49,38 @@ reports a **4.1× improvement**.
 It may also explain why every vendor converged on the same architecture. If your success metric is
 maximised by blocking more, the product drifts toward blocking more. Nobody has to decide that.
 
+## And it gets worse over time
+
+That was a *static* result: at any fixed block rate, the reported number is wrong in a predictable
+direction. Here is what it does to a merchant who **acts** on it.
+
+Twelve retraining generations. Two operators. Same model, same data, same merchant — the only
+difference is which number is on their screen (`uv run netlift feedback-loop`):
+
+| | Watching the dashboard | Watching an honest ledger |
+|---|---:|---:|
+| Block rate | 18% → **78%**, never once reverses | 18% → **2%** |
+| Reported savings | ₹681,568 → ₹2,948,519 (**4.3×**) | ₹681,568 → ₹75,734 (**0.1×**) |
+| True net, final generations | **−₹377,723** | **−₹26,450** |
+| False-positive rate | 70.5% | 53.9% |
+
+**₹351,273 destroyed by which number was on the screen.**
+
+Read the second row again. The honest operator's *reported* savings fall by **90%** while it ends up
+**14× better off**. Following the reported number and following the truth are **anti-correlated** —
+a merchant judging the two by the metric the industry ships would conclude the honest approach was a
+catastrophe.
+
+This also explains the market structure better than anything else here. If every vendor's success
+metric is maximised by blocking more, every vendor's product drifts toward blocking more. Nobody has
+to decide that.
+
+> **We got the mechanism wrong at first.** The problem statement claimed since Day 1 that the
+> *model* compounds its own bias over retraining cycles. We finally simulated it — and it doesn't
+> (±0.01 AUC over eight generations). A weak model cannot hurt itself much because it cannot select
+> sharply. The damage is done by the operator, not the model. The claim carries a dated correction
+> rather than being quietly edited.
+
 ## What NetLift does
 
 **1 · Measures honestly.** A counterfactual harness — built *before* any model — with a randomised,

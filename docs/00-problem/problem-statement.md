@@ -69,11 +69,24 @@ that would ever make it too low.
 The bigger the false-positive rate, the *better* the dashboard looks. The metric moves the wrong way
 against the thing you most want to control.
 
-**(b) The model degrades itself over time.** Retraining happens on shipped orders, because only
-shipped orders have outcomes. But shipped orders are precisely the ones the current policy *chose
-not to block*. The model therefore never sees the good orders it wrongly blocked, receives no
-correction, and grows steadily more confident in blocking them. The bias compounds with each
-retraining cycle.
+**(b) The feedback loop drives the policy somewhere bad.** Retraining happens on shipped orders,
+because only shipped orders have outcomes — and shipped orders are precisely the ones the current
+policy *chose not to block*.
+
+> **Corrected 2026-09-05.** This originally read "the model grows steadily more confident in
+> blocking them, and the bias compounds with each retraining cycle." **We simulated it, and that is
+> not what happens** — the model barely moves (±0.01 AUC over eight generations), because selection
+> only truncates the feature space to the extent the model can separate it, and a weak model cannot
+> select sharply.
+>
+> The real damage is done by the **operator**. Because the reported metric is monotone in the
+> blocked set, a merchant who raises the block rate whenever the number improves will raise it
+> every time. Simulated over 12 generations: the block rate ratchets **18% → 78%**, reported savings
+> rise **4.3×**, and true value falls to **−₹377,723** — against −₹26,450 for the same operator
+> watching an honest ledger. **₹351,273 destroyed by which number was on the screen.**
+>
+> Full result: [feedback-loop.md](../01-methodology/feedback-loop.md). The original claim was about
+> the model; the truth is about the dial, and it is worse.
 
 **(c) False-positive cost is not merely unmeasured — it is unmeasurable.** No amount of better
 dashboarding fixes this. The information does not exist in the data the system collects.

@@ -24,6 +24,7 @@ Built for the **Razorpay AI Buildathon, Track 02 (Risk Manager)**. Solo build, 2
 | [Simulator DGP](01-methodology/simulator-dgp.md) | The causal graph, and where every distribution came from |
 | [Economics](01-methodology/economics.md) | The expected-value inequality and its parameters |
 | [Evaluation protocol](01-methodology/evaluation-protocol.md) | What we measure, and what would falsify the thesis |
+| [The feedback loop](01-methodology/feedback-loop.md) | What the incumbent metric does to a merchant over time |
 
 **To change the code:**
 

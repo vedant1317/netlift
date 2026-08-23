@@ -812,6 +812,10 @@ def verify() -> None:
     steps = [
         ("Tests: every claim is asserted somewhere", ["uv", "run", "pytest", "-q"]),
         ("The headline: the metric has no interior optimum", ["uv", "run", "netlift", "bias-demo"]),
+        (
+            "The feedback loop: what that metric does over time",
+            ["uv", "run", "netlift", "feedback-loop", "--generations", "10"],
+        ),
         ("Estimators recover the ledger from a log alone", ["uv", "run", "netlift", "estimators"]),
         ("F3: per-order EV vs a tuned risk threshold", ["uv", "run", "netlift", "decide"]),
         ("Calibration under selective labels", ["uv", "run", "netlift", "calibration"]),
@@ -938,6 +942,95 @@ def score_addresses_cmd(
         "  The question that matters is value, and it was answered by a gate set before the\n"
         "  scorer was built: +0.0016 AUC, +Rs 508 +/- 1,931 of decision value. Address features\n"
         "  are [bold]out of the risk model[/bold]. [dim]ADR-0007 · uv run netlift address[/dim]"
+    )
+
+
+@app.command(name="feedback-loop")
+def feedback_loop(
+    generations: int = typer.Option(12, help="Retraining cycles to simulate."),
+    n: int = typer.Option(20_000, help="Orders per generation."),
+    margin_rate: float = typer.Option(0.10, help="Merchant contribution margin."),
+) -> None:
+    """What happens when a merchant tunes the block rate against the metric they are shown."""
+    from netlift.sim.generations import FeedbackLoop, Operator
+
+    runs = {}
+    with console.status(f"Simulating {generations} retraining generations, twice..."):
+        for name, guided in (("dashboard", "dashboard"), ("ledger", "ledger")):
+            runs[name] = FeedbackLoop(
+                epsilon=0.10,
+                generations=generations,
+                n_per_generation=n,
+                margin_rate=margin_rate,
+                operator=Operator(guided_by=guided),
+            ).run()
+
+    dash, ledger = runs["dashboard"], runs["ledger"]
+
+    console.rule("[bold]An operator watching the dashboard metric[/bold]")
+    table = Table(box=None)
+    table.add_column("Gen", justify="right", style="dim")
+    table.add_column("Block rate", justify="right")
+    table.add_column("Dashboard reports", justify="right", style="yellow")
+    table.add_column("TRUE net", justify="right")
+    table.add_column("False positives", justify="right")
+    for _, row in dash.iterrows():
+        table.add_row(
+            f"{row.generation:.0f}",
+            f"{row.block_rate:.0%}",
+            f"{row.dashboard_rupees:,.0f}",
+            f"[red]{row.true_net_rupees:,.0f}[/red]",
+            f"{row.false_positive_rate:.1%}",
+        )
+    console.print(table)
+    console.print(
+        f"\n  The dial goes [bold]{dash.block_rate.iloc[0]:.0%} -> "
+        f"{dash.block_rate.iloc[-1]:.0%}[/bold] and never turns back, because the number being\n"
+        f"  watched is monotone in the blocked set -- it has no interior optimum to stop at.\n"
+        f"  Reported savings rise [yellow]"
+        f"{dash.dashboard_rupees.iloc[-1] / dash.dashboard_rupees.iloc[0]:.1f}x[/yellow]. "
+        f"True value falls from [red]Rs {dash.true_net_rupees.iloc[0]:,.0f}[/red] to "
+        f"[red]Rs {dash.true_net_rupees.iloc[-1]:,.0f}[/red].\n"
+    )
+
+    console.rule("[bold]The same operator, watching the honest ledger[/bold]")
+    console.print(
+        f"  Block rate settles at [green]{ledger.block_rate.tail(4).mean():.0%}[/green] "
+        f"(true optimum is ~11%), found from a logged 10% exploration arm.\n"
+        f"  Reported savings [dim]fall[/dim] to "
+        f"{ledger.dashboard_rupees.iloc[-1] / ledger.dashboard_rupees.iloc[0]:.1f}x -- which is "
+        f"exactly what a merchant\n  optimising the wrong number would read as failure.\n"
+    )
+
+    destroyed = ledger.true_net_rupees.tail(4).mean() - dash.true_net_rupees.tail(4).mean()
+    console.rule("[bold]The cost of watching the wrong number[/bold]")
+    summary = Table(box=None)
+    summary.add_column("", style="cyan")
+    summary.add_column("Dashboard-guided", justify="right")
+    summary.add_column("Ledger-guided", justify="right")
+    summary.add_row(
+        "Final block rate", f"{dash.block_rate.iloc[-1]:.0%}", f"{ledger.block_rate.iloc[-1]:.0%}"
+    )
+    summary.add_row(
+        "True net, last 4 gens",
+        f"[red]Rs {dash.true_net_rupees.tail(4).mean():,.0f}[/red]",
+        f"[green]Rs {ledger.true_net_rupees.tail(4).mean():,.0f}[/green]",
+    )
+    summary.add_row(
+        "False-positive rate",
+        f"{dash.false_positive_rate.iloc[-1]:.1%}",
+        f"{ledger.false_positive_rate.iloc[-1]:.1%}",
+    )
+    console.print(summary)
+    console.print(
+        f"\n  [bold]Rs {destroyed:,.0f} destroyed[/bold] over {generations} generations, "
+        f"purely from which number was on the screen.\n"
+        f"  Same model, same data, same merchant. Only the feedback signal differs.\n"
+    )
+    console.print(
+        "  [dim]The model itself barely degrades -- that was our original claim and it is not\n"
+        "  what happens. The damage comes from a human turning a dial against a metric that\n"
+        "  cannot tell them to stop. See docs/01-methodology/feedback-loop.md[/dim]"
     )
 
 

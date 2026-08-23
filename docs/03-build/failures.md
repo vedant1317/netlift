@@ -746,3 +746,80 @@ per-module tests each passed; the interaction did not.
 **Lesson.** A test named after a *symptom* ("API and CLI agree") can be pointing at a *property*
 ("decisions are idempotent") that matters far more than the symptom. When a test fails, ask what
 property it was accidentally checking.
+
+---
+
+## 2026-09-05 · after the MVP
+
+### I had a claim in my own problem statement that turned out to be wrong
+
+**What broke.** Building the feedback-loop demonstration meant finally testing a claim the problem
+statement had made since Day 1 and never demonstrated:
+
+> The model never sees the good orders it wrongly blocked, receives no correction, and **grows
+> steadily more confident in blocking them.** The bias compounds with each retraining cycle.
+
+I built eight retraining generations expecting to watch a model eat itself. It did not:
+
+| | Generation 1 | Generation 8 |
+|---|---:|---:|
+| False-positive rate | 0.6455 | 0.6280 |
+| AUC, all orders | 0.5863 | 0.6059 |
+| AUC, blocked region | 0.5258 | 0.5436 |
+
+It got **slightly better.** I tried a rolling training window instead of accumulating history, and a
+40% block rate for more severe selection. The sign flipped but the magnitudes stayed around ±0.01 —
+indistinguishable from noise.
+
+**Why the claim is wrong.** Selection only truncates the feature space to the extent the model can
+*separate* it. At AUC ≈ 0.59, "the top 18% by predicted risk" is a noisy slice scattered across
+feature space, not a clean region, so the training set never loses coverage of anywhere that
+matters. **A weak model cannot hurt itself much, because it cannot select sharply.**
+
+That is a more interesting statement than the one I made — and considerably less reassuring, since
+it says the compounding-bias risk *grows with model quality*. It also means I had cited the
+selective-labels literature for a mechanism I never checked applied at my model's strength.
+
+**How I got out.** I was about to write this up as a third negative result when I noticed I had been
+simulating the wrong loop entirely. My own Day 5 finding says the reported metric is **monotone in
+the blocked set** — it has no interior optimum. So the dangerous feedback is not a model quietly
+decaying. It is **a human turning a dial against a number that can never tell them to stop.**
+
+I had proved the static half on Day 5 and never connected it to a dynamic process.
+
+Twelve generations, two operators, same model, same data — only the number on their screen differs:
+
+| | Dashboard-guided | Ledger-guided |
+|---|---:|---:|
+| Block rate | 18% → **78%**, never once reverses | 18% → **2%** |
+| Reported savings | **4.3×** | **0.1×** |
+| True net, final | **−₹377,723** | **−₹26,450** |
+
+**₹351,273 destroyed**, purely by which number was on the screen. And the row that lands hardest:
+the honest operator's *reported* savings fall by **90%** while it ends up **14× better off.**
+Following the reported number and following the truth are anti-correlated.
+
+**Two bugs found on the way there**, both of which produced plausible-looking output:
+
+*The operator wasn't hill-climbing.* I set the direction from whether the metric improved, rather
+than relative to the move just made. So it ran away in whichever direction it happened to start,
+regardless of the metric — which sometimes gave a "dashboard operator" that ratcheted *down*. The
+right result for entirely the wrong reason, and it would have been very easy to keep the runs where
+it went up.
+
+*The honest operator needs volume.* At 10,000 orders per generation it oscillates around 22% and
+never converges, because generation-to-generation sampling noise is larger than the effect it is
+chasing. From 20,000 up it settles at 2–3%. I had written a test at 12,000 that was measuring noise
+and calling it a finding. The threshold is now a documented result rather than a hidden assumption,
+and the tests run above it.
+
+**What it actually changed.** The strongest result in the project is now a *dynamic* one, and the
+problem statement carries a dated correction rather than a claim I never earned. It also explains
+the market structure better than anything else here: if every vendor's success metric is maximised
+by blocking more, every vendor's product drifts toward blocking more. **Nobody has to decide that.**
+
+**Lesson.** Twelve days of failure entries about silent bugs producing plausible numbers, and this
+one was a *claim* producing plausible agreement. I wrote it on Day 1, cited a paper for it, repeated
+it in the README, and never tested it — because it sounded right and nothing depended on it being
+checked. The gates I set caught the things I *built*. Nothing was watching the things I merely
+*said*.
