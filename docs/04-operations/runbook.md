@@ -19,8 +19,10 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | **Address scorer + the gate it failed** | `uv run netlift address` |
 | **End-to-end: webhook -> decision -> action** | `uv run netlift demo` |
 | **P2: uplift vs propensity targeting (failed gate)** | `uv run netlift uplift` |
+| Precompute every dashboard number | `uv run netlift build-artifacts` |
+| **Serve the dashboard** | `uv run netlift serve --port 8123` |
 | Estimators at a different exploration rate | `uv run netlift estimators --epsilon 0.05` |
-| Full test suite (136 tests, ~6 min) | `uv run pytest` |
+| Full test suite (148 tests, ~6 min) | `uv run pytest` |
 | Slow tests (full-scale populations) | `uv run pytest -m slow` |
 
 ## Scheduled
@@ -28,6 +30,18 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | What | Command | Lands |
 |---|---|---|
 | Four-number ledger, incumbent vs NetLift | `uv run netlift replay --policy incumbent --policy netlift` | Day 7 |
+
+## Running the dashboard
+
+```bash
+npm --prefix web install && npm --prefix web run build   # once
+uv run netlift build-artifacts                            # ~17s, fixed seed
+uv run netlift serve --port 8123
+```
+
+Panels other than the live queue show **precomputed** results, so they cannot drift between
+reloads. Each names the command that reproduces it. See
+[data-model.md](../02-architecture/data-model.md) for why there is no database.
 
 ## Calibration cache
 

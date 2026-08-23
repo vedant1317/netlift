@@ -753,5 +753,51 @@ def uplift(
     )
 
 
+@app.command(name="build-artifacts")
+def build_artifacts() -> None:
+    """Precompute every number the dashboard shows, once, at a fixed seed."""
+    from netlift.artifacts import build_all
+
+    with console.status("Computing ledger, bias, calibration and gates..."):
+        written = build_all()
+    table = Table(title="Artifacts built")
+    table.add_column("Artifact", style="cyan")
+    table.add_column("Path", style="dim")
+    table.add_column("Size", justify="right")
+    for name, path in written.items():
+        table.add_row(name, str(path.relative_to(path.parents[4])), f"{path.stat().st_size:,} B")
+    console.print(table)
+    console.print(
+        "[dim]Precomputed so the dashboard cannot drift between reloads. Each artifact records\n"
+        "the seed and the command that reproduces it.[/dim]"
+    )
+
+
+@app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", help="Bind address."),
+    port: int = typer.Option(8000, help="Port."),
+) -> None:
+    """Serve the API and the dashboard."""
+    import uvicorn
+
+    from netlift.api.main import DASHBOARD_MOUNTED
+    from netlift.artifacts import ARTIFACTS, load
+
+    missing = [a for a in ARTIFACTS if load(a) is None]
+    if missing:
+        console.print(
+            f"[yellow]Artifacts not built: {', '.join(missing)}. "
+            "Run `uv run netlift build-artifacts` first.[/yellow]"
+        )
+    if not DASHBOARD_MOUNTED:
+        console.print(
+            "[yellow]Dashboard not built (web/dist missing). Serving the API only; "
+            "run `npm --prefix web install && npm --prefix web run build`.[/yellow]"
+        )
+    console.print(f"[green]http://{host}:{port}[/green]  (Ctrl-C to stop)")
+    uvicorn.run("netlift.api.main:app", host=host, port=port, log_level="warning")
+
+
 if __name__ == "__main__":
     app()

@@ -30,6 +30,7 @@ figures/
 # node
 node_modules/
 web/dist/
+web/package-lock.json
 
 # os
 .DS_Store

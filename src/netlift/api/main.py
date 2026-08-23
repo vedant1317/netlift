@@ -18,9 +18,13 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from netlift import __version__, artifacts
-from netlift.config import get_seed
+from netlift.config import PROJECT_ROOT, get_seed
+
+WEB_DIST = PROJECT_ROOT / "web" / "dist"
 
 BUILD_COMMAND = "uv run netlift build-artifacts"
 
@@ -130,6 +134,23 @@ def order(order_id: str) -> dict[str, Any]:
     return _serialise(path.decide(order_id))
 
 
+def mount_dashboard() -> bool:
+    """Serve the built dashboard from the same process, so the demo is one command.
+
+    Mounted last so it never shadows /api. Absent build -> API-only, which is fine: every number
+    the dashboard shows is also available from the CLI.
+    """
+    if not (WEB_DIST / "index.html").exists():
+        return False
+    app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
+
+    @app.get("/")
+    def index() -> FileResponse:
+        return FileResponse(WEB_DIST / "index.html")
+
+    return True
+
+
 def _serialise(decision: Any) -> dict[str, Any]:
     return {
         "order_id": decision.order_id,
@@ -149,3 +170,6 @@ def _serialise(decision: Any) -> dict[str, Any]:
             decision.address.deliverability if decision.address else None
         ),
     }
+
+
+DASHBOARD_MOUNTED = mount_dashboard()

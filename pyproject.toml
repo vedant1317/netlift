@@ -48,6 +48,11 @@ testpaths = ["tests"]
 # runtime, never because they are optional -- see docs/04-operations/runbook.md.
 addopts = "-q -m 'not slow'"
 markers = ["slow: needs full-scale populations; run with `uv run pytest -m slow`"]
+filterwarnings = [
+    # starlette's TestClient warns about httpx2; not actionable from here.
+    "ignore::DeprecationWarning:starlette.*",
+    "ignore:Using `httpx` with `starlette.testclient`:UserWarning",
+]
 
 [tool.ruff]
 line-length = 100
