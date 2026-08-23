@@ -44,7 +44,10 @@ packages = ["src/netlift"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+# Slow tests are excluded by default and run explicitly with `-m slow`. They are excluded for
+# runtime, never because they are optional -- see docs/04-operations/runbook.md.
+addopts = "-q -m 'not slow'"
+markers = ["slow: needs full-scale populations; run with `uv run pytest -m slow`"]
 
 [tool.ruff]
 line-length = 100

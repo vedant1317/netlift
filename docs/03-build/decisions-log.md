@@ -176,3 +176,31 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
 - **Opened [Q9](../05-future/open-questions.md)** rather than claiming ADR-0005 generalises: the
   result was measured with break-even at p≈0.30. Thin-margin merchants have break-even in the tail,
   where calibration is expected to win.
+
+---
+
+## 2026-08-29 — Day 7
+
+- **F3's comparison design was written into [economics.md](../01-methodology/economics.md) before
+  measuring** — five arms including the null, the bucket bar tuned with the same information NetLift
+  gets, exploration charged to NetLift, five worlds with a standard deviation. Day 6's lesson
+  applied deliberately.
+- **The bucket bar is tuned on a held-out validation split, with `NEVER_BLOCK` in the search
+  space.** Both were added after the bar came out spuriously negative
+  ([failures.md](failures.md#2026-08-29--day-7)). A baseline that scores worse than doing nothing is
+  a bug, never a finding.
+- **Reported F3 as "wins at thin margins, ties at 30%"** rather than quoting the 4.2σ headline
+  alone. The honest version is the narrower one, and it gives the product a target customer.
+- **The mechanism goes in the pitch ahead of the win**: break-even varies 2.6× more than risk does,
+  so a risk threshold measures along nearly the wrong axis. That explains *why* rather than just
+  *that*, and it does not depend on our model being any good.
+- **ε = 10%** ([ADR-0006](../02-architecture/adr/0006-exploration-rate.md)), costing 10.4–18.9% of
+  the gain depending on margin. Displayed to the merchant as a line item, never hidden.
+- **`OracleEVPolicy` is in the comparison as an upper bound**, to separate "is the decision rule
+  right" from "is the model good enough". Answer: rule right, model captures 58% of it.
+- **Added a `slow` pytest marker** rather than weakening the margin-comparison assertion until it
+  passed at small n. The claim is about adequately-sampled tuning, so it runs at the scale it was
+  measured at.
+- **All decision policies implement the simulator's `action_probabilities` contract**, so they flow
+  through the same `log_decisions` seam. The evaluation harness cannot tell which code path produced
+  a log, which is what makes the comparison trustworthy.

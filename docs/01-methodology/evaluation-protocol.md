@@ -97,10 +97,40 @@ predicted, and is retained in the demo for that reason.
 If EV decisioning does not beat a tuned bucket threshold on net rupees, the second defect is real
 but not worth fixing.
 
-**Status: not yet tested.** Lands Day 7 with the decision engine. It is a genuine risk — §2's
-measured table shows a *well-tuned* block rate does earn money, so the bar is a well-tuned
-incumbent, not a badly-tuned one. Recorded here so it cannot quietly be dropped if the answer is
-inconvenient.
+**Result: not falsified at thin margins; falsified at fat ones.** Net rupees against shipping
+everything, five worlds, held-out orders, bucket threshold tuned on a validation split with
+"never block" in its search space:
+
+| Margin | Tuned bucket | NetLift EV | After exploration | Oracle EV | EV − bucket | Verdict |
+|---:|---:|---:|---:|---:|---:|---|
+| 10% | −₹20,699 | +₹194,638 | +₹174,434 | +₹333,694 | +₹215,337 ± 50,831 | **EV wins (4.2σ)** |
+| 20% | −₹4,610 | +₹29,639 | +₹25,474 | +₹108,815 | +₹34,249 ± 7,992 | **EV wins (4.3σ)** |
+| 30% | −₹2,178 | +₹4,833 | +₹3,919 | +₹43,135 | +₹7,011 ± 5,966 | tie (1.2σ) |
+
+NetLift captures **58% / 27% / 11%** of the lift an oracle with perfect knowledge could get. The
+remainder is model quality, not the decision rule.
+
+**The honest reading is narrower than the top row suggests.** EV's advantage shrinks as margins
+rise, because at a fat margin almost nothing should be blocked and both policies converge on
+shipping everything. NetLift is worth most to thin-margin merchants; a 30%-margin merchant should
+probably not run it at all, since the whole policy is worth ₹4,833 before exploration costs ₹914 of
+it.
+
+Reproduce: `uv run netlift decide --margin-rate 0.10`. The margin-comparison assertion is marked
+`slow` because it requires full-scale populations — at n=15,000 the bucket tuner overfits and the
+pattern reverses ([failures.md, Day 7](../03-build/failures.md#2026-08-29--day-7)).
+
+### Why the bucket bar is worth roughly nothing
+
+Not because it is badly tuned. Because it measures along nearly the wrong axis:
+
+| | 5th pct | 95th pct | Spread |
+|---|---:|---:|---:|
+| Break-even p(RTO) | 0.111 | 0.594 | **0.483** |
+| Model risk score | 0.154 | 0.342 | 0.188 |
+
+Break-even varies **2.6× more than risk does**, because it tracks order value while RTO cost stays
+flat at ₹180–240. A threshold on risk cannot see the variable that dominates the decision.
 
 ## 4. What we do not claim
 

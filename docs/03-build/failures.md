@@ -416,3 +416,79 @@ asserting it has no scalar `ece` field, so nobody can reintroduce a single quota
 *incumbent's* claim and not against my own design assumption. "Which of these four?" is not a
 question, it is four answers with the real question — "any of these?" — already assumed away. Put
 the null in the comparison table, always.
+
+---
+
+## 2026-08-29 · Day 7
+
+### I built the bar my own method had to clear, and built it badly — twice
+
+**What broke.** Falsification F3 asks whether per-order expected value beats a well-tuned risk
+threshold. The whole result depends on "well-tuned" being true, so I wrote the comparison design
+into [economics.md](../01-methodology/economics.md) before measuring, including the line *"the bar
+must be the strongest version of the incumbent, not a convenient one."*
+
+Then I ran it and got a bucket arm with **negative** net value: −₹31,764 against shipping
+everything. That should be impossible. "Set the threshold above every score and block nothing"
+earns exactly zero, so a tuned threshold can never do worse.
+
+EV was winning by 5.8σ. It would have been very easy to write that down.
+
+**What I thought was wrong.** A bug in `oracle_ledger`, or in how the train/test split carried
+`contribution_margin`. I went looking through the ledger code first — which is where you look when
+you want the flattering number to survive.
+
+**What was actually wrong.** Twice, in two different ways.
+
+*First:* my tuning grid was `np.arange(0.50, 1.00, 0.01)`, topping out at the 99th percentile. The
+optimal threshold sat at the **99.5th**. At q=0.99 the test value is −₹7,794; at q=0.995 it is
++₹3,127. I had searched a grid that excluded the answer, and the grid's own edge became the
+result.
+
+*Second, after fixing the grid:* the bucket arm was **still** negative. The optimal single threshold
+blocks 0.02% of orders — about six orders out of 30,000. Selecting a threshold by scoring it on the
+same data produced a train value that was positive noise and a test value that was negative noise.
+The tuner was overfitting to a handful of orders.
+
+**How I got out.** Rebuilt the tuner properly, in
+[`decide/tuning.py`](../../src/netlift/decide/tuning.py):
+
+- a grid dense in the tail, out to the 99.98th percentile,
+- **"never block" explicitly in the search space**, because a merchant who could measure honestly
+  would switch off a threshold that loses money — so the bar can never be worse than the null,
+- threshold selection on a **held-out validation split**, not on the data it is scored on.
+
+The bucket arm settled at roughly zero, which is the honest answer: at realistic margins the best
+single risk threshold is worth approximately nothing, and the sign of that nothing is noise.
+
+F3 still passes, and the corrected margin is the one I trust:
+
+| Margin | Tuned bucket | NetLift EV | After exploration | Oracle EV | EV − bucket |
+|---:|---:|---:|---:|---:|---:|
+| 10% | −₹20,699 | +₹194,638 | +₹174,434 | +₹333,694 | **+₹215,337 (4.2σ)** |
+| 20% | −₹4,610 | +₹29,639 | +₹25,474 | +₹108,815 | **+₹34,249 (4.3σ)** |
+| 30% | −₹2,178 | +₹4,833 | +₹3,919 | +₹43,135 | +₹7,011 (1.2σ, **tie**) |
+
+**And a third instance of the same thing, an hour later.** Moving the comparison into the test suite
+at reduced scale (n=15,000), the "advantage shrinks as margins rise" assertion *reversed*. Same
+cause: at that size the tuner overfits so badly it blocks 30% of orders where the optimum is 1%.
+The claim is real, but it is a claim about *adequately sampled* tuning, so the test is marked `slow`
+and runs at the scale the claim was measured at — rather than being quietly weakened until it
+passed.
+
+**What it actually changed.** The honest F3 answer is narrower than the raw numbers suggest. EV wins
+decisively at 10% and 20% margins and **ties at 30%**, where almost nothing should be blocked and
+both policies converge on shipping everything. That belongs in the pitch: NetLift is worth most to
+thin-margin merchants, and a fat-margin merchant should probably not run it at all.
+
+It also produced the mechanism, which is a better slide than the win itself. Break-even spans
+0.111–0.594 across orders while the model's risk score spans only 0.154–0.342. **Break-even varies
+2.6× more than risk does**, because it tracks order value while RTO cost stays flat. A threshold on
+risk cannot see the variable that dominates the decision. That is why the bucket arm is worth zero —
+not because it is badly tuned, but because it is measuring along nearly the wrong axis.
+
+**Lesson.** Three days ago: front-load falsification. Two days ago: put the null in the comparison
+table. Today: **when you build your opponent, you will build it weak, and you will not notice
+because the result looks good.** All three are the same failure wearing different clothes — the
+error that flatters you is the one you stop debugging early. The tell was mechanical and I should
+learn it: a baseline that scores *worse than doing nothing* is never a finding, it is always a bug.

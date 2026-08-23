@@ -454,5 +454,90 @@ def calibration(
     )
 
 
+@app.command()
+def decide(
+    margin_rate: float = typer.Option(0.10, help="Merchant contribution margin."),
+    worlds: int = typer.Option(5, help="Independent worlds to average over."),
+    n_live: int = typer.Option(60_000, help="Orders per world."),
+) -> None:
+    """Falsification F3: does per-order expected value beat a well-tuned risk threshold?"""
+
+    from netlift.decide.economics import MerchantEconomics
+    from netlift.decide.policy import EVPolicy
+    from netlift.eval.compare import compare_policies, threshold_spread
+    from netlift.models.risk import RiskModel
+    from netlift.scenario import build_scenario
+
+    seeds = (11, 22, 33, 44, 55)[:worlds]
+    with console.status(f"Running {len(seeds)} worlds at a {margin_rate:.0%} margin..."):
+        result = compare_policies(margin_rate=margin_rate, seeds=seeds, n_live=n_live)
+
+    labels = {
+        "ship_all": "ship everything (the null)",
+        "bucket": "risk threshold, tuned",
+        "netlift_ev": "NetLift per-order EV",
+        "netlift_ev_explore": "  ...after exploration cost",
+        "oracle_ev": "oracle EV (upper bound)",
+    }
+    t1 = Table(title=f"Net rupees vs shipping everything -- {len(seeds)} worlds, held out")
+    t1.add_column("Arm", style="cyan")
+    t1.add_column("Mean", justify="right")
+    t1.add_column("sd", justify="right", style="dim")
+    for _, row in result.table.iterrows():
+        style = "green" if row["mean"] > 0 else ("red" if row["mean"] < -500 else "")
+        cell = f"[{style}]{row['mean']:,.0f}[/{style}]" if style else f"{row['mean']:,.0f}"
+        t1.add_row(labels[row["arm"]], cell, f"{row['sd']:,.0f}")
+    console.print(t1)
+
+    verdict_style = "green" if result.sigma > 2 else "yellow"
+    console.print(
+        f"\n  EV - bucket: [bold]{result.ev_minus_bucket:,.0f}[/bold] "
+        f"+/- {result.ev_minus_bucket_sd:,.0f}  "
+        f"([{verdict_style}]{result.sigma:.1f} sigma -- {result.verdict}[/{verdict_style}])\n"
+        f"  NetLift captures [bold]{result.oracle_share:.0%}[/bold] of the lift an oracle could "
+        f"get. The rest is model quality,\n  not the decision rule.\n"
+        f"  Exploration at 10% costs Rs {result.exploration_cost:,.0f} "
+        f"({result.exploration_cost / result.table.set_index('arm').loc['netlift_ev', 'mean']:.0%} "
+        f"of the gain). [dim]ADR-0006.[/dim]\n"
+    )
+
+    s = build_scenario(n_history=20_000, n_live=20_000, seed=11)
+    econ = MerchantEconomics(margin_rate=margin_rate)
+    model = RiskModel().fit(s.log_exploring)
+    spread = threshold_spread(s.live, econ, model.score(s.live))
+    console.rule("[bold]Why a risk threshold cannot compete[/bold]")
+    t2 = Table(box=None)
+    t2.add_column("", style="cyan")
+    t2.add_column("5th pct", justify="right")
+    t2.add_column("95th pct", justify="right")
+    t2.add_column("spread", justify="right")
+    t2.add_row(
+        "break-even p(RTO)",
+        f"{spread['breakeven_p05']:.3f}",
+        f"{spread['breakeven_p95']:.3f}",
+        f"[bold]{spread['breakeven_spread']:.3f}[/bold]",
+    )
+    t2.add_row(
+        "model risk score",
+        f"{spread['score_p05']:.3f}",
+        f"{spread['score_p95']:.3f}",
+        f"{spread['score_spread']:.3f}",
+    )
+    console.print(t2)
+    console.print(
+        f"\n  Break-even varies "
+        f"[bold]{spread['breakeven_spread'] / spread['score_spread']:.1f}x[/bold] more than risk "
+        f"does, because it tracks order value\n  while RTO cost stays flat. A threshold on risk "
+        f"cannot see the variable that\n  dominates the decision.\n"
+    )
+
+    console.rule("[bold]What a decision looks like[/bold]")
+    policy = EVPolicy(model.score, econ)
+    sample = s.live.sort_values("order_value").iloc[[200, 9000, 19800]].reset_index(drop=True)
+    for line in policy.justify(sample):
+        console.print(f"  • {line}")
+    console.print()
+
+
 if __name__ == "__main__":
     app()

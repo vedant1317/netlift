@@ -15,8 +15,10 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | Incumbent replay: ledger, margin sensitivity, FP floor | `uv run netlift incumbent` |
 | **Estimators scored against the oracle** | `uv run netlift estimators` |
 | **Calibration under selective labels** | `uv run netlift calibration` |
+| **F3: EV vs a tuned risk threshold** | `uv run netlift decide --margin-rate 0.10` |
 | Estimators at a different exploration rate | `uv run netlift estimators --epsilon 0.05` |
-| Full test suite (72 tests) | `uv run pytest` |
+| Full test suite (86 tests, ~2 min) | `uv run pytest` |
+| Slow tests (full-scale populations) | `uv run pytest -m slow` |
 
 ## Scheduled
 
