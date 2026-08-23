@@ -4,83 +4,85 @@
 > It describes the present, not the history. History lives in
 > [`decisions-log.md`](decisions-log.md) and [`failures.md`](failures.md).
 
-- **Last updated:** 2026-08-23, end of Day 1
-- **Days elapsed:** 1 of 14 · **Deadline:** 2026-09-05
+- **Last updated:** 2026-08-24, end of Day 2
+- **Days elapsed:** 2 of 14 · **Deadline:** 2026-09-05
 - **Overall:** 🟢 on schedule
 
 ## Where we are
 
-Day 1 of the plan: repository scaffolded, toolchain working, and the entire `00-problem`
-documentation section written in full. No modelling code yet — **by design**, see
-[ADR-0001](../02-architecture/adr/0001-build-eval-harness-before-model.md). The evaluation harness
-(Days 2–5) is the next and most important work.
+The **simulator is built and grounded**. It generates COD orders in which every counterfactual is
+visible — what each order would do under ship, block, and each of four interventions — with
+marginals calibrated numerically to published Indian logistics base rates.
+
+Still no risk model, by design ([ADR-0001](../02-architecture/adr/0001-build-eval-harness-before-model.md)).
+Next comes the incumbent-policy replica and the naive metric it produces, then the estimators.
 
 ## Done and verified
 
 | Item | Verified by |
 |---|---|
-| Repo scaffold, git initialised | `find . -type d` |
-| Python 3.12 toolchain via `uv`, all deps installed | `uv sync` clean |
-| `netlift` CLI entry point | `uv run netlift version` → `netlift 0.1.0 (seed=20260905)` |
-| Seeded RNG + priors loader (`src/netlift/config.py`) | `uv run netlift priors` renders the table |
-| `data/priors.yaml` — sourced empirical priors, ASSUMPTIONs labelled | parses under `uv run` |
-| `docs/00-problem/` — problem statement, market research, gap analysis | written, sources cited |
-| `CLAUDE.md` cold-start pointer | — |
-| `docs/README.md` index and reading order | — |
-| ADR-0001 (harness before model), ADR-0002 (LLM scope) | — |
-| README.md — judge-facing, states scope limits honestly | — |
-| `docs/04-operations/setup.md` — clean-clone instructions | followed literally below |
-| `docs/04-operations/razorpay-integration.md` — what test mode does/doesn't expose | sources checked 2026-08-23 |
-| `docs/04-operations/runbook.md` — claim → command mapping | — |
-| `docs/05-future/open-questions.md` — each with a resolution criterion | — |
-| Stubs for all scheduled docs; every internal link resolves | link checker, 0 broken |
-| `ruff` clean | `uv run ruff check .` |
+| **Day 1** — repo, toolchain, `docs/00-problem/` in full, priors, ADR-0001/0002 | `uv run netlift priors` |
+| `sim/world.py` — causal DGP with coupled potential outcomes | 18 tests |
+| `sim/ground.py` — numeric calibration to published base rates + validation | `uv run netlift simulate` |
+| Calibration solved, not tuned: **β₀ = −2.6207, σ_city = 0.3140** | `test_calibration_is_solved_not_hardcoded` |
+| Realised COD RTO rate **0.2604** vs sourced 0.26 | `test_marginal_rto_matches_published_rate` |
+| City spread **0.185 → 0.349** vs sourced 0.18–0.35 | `test_city_spread_matches_published_range` |
+| Prepaid conversion collapses RTO to **0.019** vs sourced 0.02 | `test_prepaid_conversion_collapses_rto` |
+| Heterogeneous treatment effects incl. sleeping dogs (**+0.162**) | `test_sleeping_dogs_have_adverse_effect` |
+| No latent leakage into the model-facing feature frame | `test_no_latent_leakage` |
+| Calibration transfers to unseen samples | `test_calibration_transfers_to_fresh_samples` |
+| Calibration cached with auto-invalidating fingerprint (9.5s → 0.2s) | timed |
+| `netlift simulate` CLI with a pass/fail grounding table | manual run |
+| ADR-0003, `simulator-dgp.md`, `lld/sim.md` | written before the code |
+| **18 tests pass, ruff clean** | `uv run pytest` |
 
 ## In flight
 
-Nothing mid-edit. Day 1 closed cleanly.
+Nothing mid-edit. Day 2 closed cleanly.
 
-## Next — Day 2 (24 Aug): simulator core
+## Next — Day 3 (25 Aug): the incumbent policy and the naive metric
 
-**Write the docs first** ([ADR-0001 rationale](../02-architecture/adr/0001-build-eval-harness-before-model.md)):
+**Docs first:** `01-methodology/causal-framing.md`, first draft of `02-architecture/hld.md`.
 
-1. `docs/01-methodology/simulator-dgp.md` — the causal graph and every distribution's source
-2. `docs/02-architecture/lld/sim.md` — module contract
-3. ADR-0003 — simulator over real data (why synthesis is the instrument, not a shortcut)
+Then `src/netlift/sim/policies.py`:
 
-Then build `src/netlift/sim/`:
+1. **Incumbent-policy replica** — a risk-bucket blocker reconstructed from Razorpay's *documented*
+   risk reasons (address defects, low prepaid history, high-RTO ZIP). Not their model; their
+   documented logic. It must **log propensities at decision time** — without those the off-policy
+   estimators on Day 4 have nothing to work with.
+2. **`eval/naive.py`** — compute "Cost Saved by COD Intelligence" exactly as the dashboard does:
+   every blocked order scored as an averted RTO. This is the strawman the whole project beats.
+3. The ε-exploration arm: ship a logged fraction of high-risk orders anyway.
 
-- `world.py` — causal DGP. Latent customer intent, address quality, courier reliability, category,
-  order value. **Every generated order must carry its true outcome under *ship*, *block*, and each
-  intervention.** That is the whole point: the counterfactual has to be visible so the estimators
-  can be validated against it.
-- `ground.py` — fit marginals to `data/priors.yaml`; assert the generated COD RTO rate lands near
-  the sourced 0.26 with the 0.18–0.35 city spread.
-
-**Acceptance for Day 2:** generate 50k orders, and a test asserts the realised marginal RTO rate
-matches `priors.yaml` within tolerance. If the simulator doesn't reproduce the sourced base rates,
-nothing downstream is credible.
+**Acceptance for Day 3:** the naive metric produces a large, confident, *wrong* number on the
+simulated population — and because the simulator knows the truth, we can already say by how much.
+That number is the first version of the money slide.
 
 ## Known-broken / rough edges
 
-- `uv run netlift priors` skips nested values without a `value`/`low` key, so
-  `economics.contact_cost` and `economics.rto_cost_components` don't render. Cosmetic; fix when the
-  economics module lands on Day 7.
-- Two claims in `market-research.md` are marked **UNVERIFIED** and are blocked from the pitch until
-  sourced: the ₹5–10 per-contact cost, and the "one action per RTO risk type" constraint.
-- No tests yet. First tests arrive Day 2 with the simulator.
+- `uv run netlift priors` still skips nested values without a `value`/`low` key, so
+  `economics.contact_cost` and `rto_cost_components` don't render. Cosmetic; fix Day 7.
+- Two claims in `market-research.md` remain **UNVERIFIED** and barred from the pitch: the ₹5–10
+  per-contact cost, and "one action per RTO risk type".
+- Simulator has no temporal dynamics, no fraud typology, and address defects are flags rather than
+  text. Free-text addresses land Day 8 with the LLM scorer. All documented in
+  [simulator-dgp.md §6](../01-methodology/simulator-dgp.md).
+- `test_calibration_raises_rather_than_fudging` constructs a config via `__class__(...)`, which is
+  clumsy. Tidy when convenient.
 
 ## Verify current state in one command
 
 ```bash
-uv sync && uv run netlift version && uv run netlift priors
+uv sync && uv run pytest && uv run netlift simulate --n 50000
 ```
+
+Expect 18 passing tests and a grounding table where every row reads OK.
 
 ## Schedule check
 
 | Phase | Days | Status |
 |---|---|---|
-| A — Instrument before model | 23–27 Aug | 🟢 Day 1/5 done |
+| A — Instrument before model | 23–27 Aug | 🟢 Day 2/5 done |
 | B — Decision engine | 28–31 Aug | ⚪ not started |
 | C — Uplift + surface | 1–3 Sep | ⚪ not started |
 | D — Ship | 4–5 Sep | ⚪ not started |
@@ -90,11 +92,8 @@ of day, cut P2 (uplift) entirely. Do not negotiate with this checkpoint.
 
 ## Blocked on the human (not on code)
 
-- [ ] Generate **Razorpay test-mode** API keys (Dashboard → Account & Settings → API Keys, with Test
-      mode selected) and put them in `.env`. Needed by Day 9, not before.
-- [ ] Set `ANTHROPIC_API_KEY` in `.env` for the address scorer. Needed by Day 8. A deterministic
-      fallback exists, so this is not blocking.
-- [ ] Download the Kaggle India multi-partner delivery logistics dataset into `data/raw/`
-      (needs a Kaggle account). Deferred from Day 1 — `priors.yaml` already carries published base
-      rates from named sources, which is what Day 2 actually consumes.
-- [ ] Create the public GitHub repo when ready to push.
+- [ ] Generate **Razorpay test-mode** API keys → `.env`. Needed by Day 9.
+- [ ] Set `ANTHROPIC_API_KEY` → `.env`. Needed by Day 8; deterministic fallback exists.
+- [ ] Kaggle logistics dataset → `data/raw/`. Optional — `priors.yaml` already carries the published
+      base rates the simulator consumes, and Day 2 proved they calibrate.
+- [ ] Create the public GitHub repo and push.

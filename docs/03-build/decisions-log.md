@@ -34,3 +34,32 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
 - **Contact-cost numbers demoted to a sensitivity range.** The ₹5–10 figure could not be verified
   against a primary source, so the uplift analysis will report a curve over contact cost instead of
   a single number. Weaker headline, stronger argument.
+
+---
+
+## 2026-08-24 — Day 2
+
+- **City effects are deterministic quantiles, not random draws.** Forced by a bug (see
+  [failures.md](failures.md#2026-08-24--day-2)). With ~30 cities, a random draw is a 30-sample
+  estimate of the geographic distribution and calibration fitted to it doesn't transfer.
+- **Wrote an inverse normal CDF by hand rather than adding scipy.** Winitzki approximation plus two
+  Newton steps on `math.erf`, accurate to ~1e-12 in the range used. scipy is already a dependency
+  via scikit-learn, so this was arguably unnecessary — but the function is 10 lines, has no import
+  cost, and keeps `sim/` dependency-light. Reversible if it ever becomes awkward.
+- **Sleeping dogs get no persuasion benefit at all**, and the harm scales with how intrusive the
+  channel is (IVR > SMS > WhatsApp). The first implementation gave them the persuasion term *and* a
+  penalty, which cancelled to roughly zero effect and made the segment invisible. The textbook
+  definition is cleaner and gives P2 something real to find.
+- **Prepaid conversion lowered from 57% to ~30%** by dropping `kappa0` to −2.35. 57% conversion on a
+  discount nudge is not plausible for Indian COD, and an implausible number in the demo invites the
+  judge to distrust the plausible ones.
+- **Contact effectiveness is ordered to match contact cost** (IVR most effective and most expensive).
+  If the cheapest channel were also the best, budget allocation would be trivial and P2 pointless.
+- **Calibration is cached against a fingerprint of every input**, so editing `priors.yaml` or any
+  structural coefficient invalidates it automatically. A stale calibration would silently break the
+  grounding claim, which is exactly the class of error that must not be possible to make quietly.
+- **Category has a real structural effect** (apparel +0.30 logit for sizing refusals, electronics
+  −0.25), rather than being an inert label. A feature with no signal teaches the model nothing and
+  makes the demo's feature-importance chart a lie.
+- **Tier correlates with the latent city effect but is not identical to it** (`tier_noise = 0.85`).
+  A perfect proxy would hand the model the answer; no correlation at all would be unrealistic.

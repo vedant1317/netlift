@@ -55,5 +55,49 @@ def priors() -> None:
     )
 
 
+@app.command()
+def simulate(
+    n: int = typer.Option(50_000, help="Number of orders to generate."),
+    seed: int | None = typer.Option(None, help="Override NETLIFT_SEED."),
+    out: str | None = typer.Option(None, help="Write the population to a parquet file."),
+) -> None:
+    """Generate a simulated COD order population and validate it against published base rates."""
+    from netlift.sim.ground import calibrated_config, validate
+    from netlift.sim.world import generate
+
+    with console.status("Calibrating the world to published base rates..."):
+        cfg = calibrated_config(seed=seed)
+    console.print(
+        f"[dim]Solved numerically: beta0={cfg.beta0:.4f}  city_sigma={cfg.city_sigma:.4f}[/dim]"
+    )
+
+    with console.status(f"Generating {n:,} orders..."):
+        df = generate(n, cfg, seed=seed)
+
+    report = validate(df, cfg)
+    table = Table(title=f"Simulated population, n={report.n:,}")
+    table.add_column("Property", style="cyan")
+    table.add_column("Realised", justify="right")
+    table.add_column("Target", style="dim")
+    table.add_column("", justify="center")
+
+    all_ok = True
+    for name, got, target, ok in report.as_rows(cfg):
+        all_ok &= ok
+        table.add_row(name, got, target, "[green]OK[/green]" if ok else "[red]FAIL[/red]")
+    console.print(table)
+
+    if not all_ok:
+        console.print(
+            "[red]Validation failed.[/red] The grounding claim does not hold; see ADR-0003."
+        )
+        raise typer.Exit(code=1)
+    console.print("[green]All checks pass.[/green] Marginals match the sourced base rates.")
+
+    if out:
+        df.to_parquet(out)
+        console.print(f"Wrote {out}")
+
+
 if __name__ == "__main__":
     app()

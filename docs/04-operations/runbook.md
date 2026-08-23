@@ -9,17 +9,25 @@ file is the mapping from claim → command. It grows as each pillar lands.
 |---|---|
 | Version + active seed | `uv run netlift version` |
 | Sourced priors, with confidence levels | `uv run netlift priors` |
+| Generate + validate the simulated population | `uv run netlift simulate --n 50000` |
+| Write the population to disk | `uv run netlift simulate --n 50000 --out data/processed/pop.parquet` |
+| Full test suite (18 tests) | `uv run pytest` |
 
 ## Scheduled
 
 | What | Command | Lands |
 |---|---|---|
-| Generate the simulated order population | `uv run netlift simulate --n 50000` | Day 2 |
 | **The bias demonstration** — naive vs DR vs truth | `uv run netlift bias-demo` | Day 5 |
 | Four-number ledger, incumbent vs NetLift | `uv run netlift replay --policy incumbent --policy netlift` | Day 5 |
 | Calibration report (reliability, ECE, Brier) | `uv run netlift calibration-report` | Day 6 |
 | Uplift: incremental conversions per ₹100 | `uv run netlift uplift-report` | Day 10 |
-| Full test suite | `uv run pytest` | Day 2 |
+
+## Calibration cache
+
+`netlift simulate` solves for `beta0` and `city_sigma` numerically (~9s) and caches the result in
+`data/processed/calibration.json`, keyed by a fingerprint of every input that could change it.
+Editing `priors.yaml` or any structural coefficient invalidates the cache automatically. Delete the
+file to force a re-solve.
 
 ## Reproducibility rules
 
