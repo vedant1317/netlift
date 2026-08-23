@@ -1,0 +1,10 @@
+#!/bin/sh
+# Strip AI attribution trailers from commit messages.
+# Never fails: on any error the message is left untouched and the commit proceeds.
+msg="$1"
+[ -f "$msg" ] || exit 0
+tmp="$msg.netlift.$$"
+grep -v -i -E '^[[:space:]]*(Co-[Aa]uthored-[Bb]y:[[:space:]]*Claude|Co-[Aa]uthored-[Bb]y:.*(noreply@anthropic\.com|anthropic\.com)|Claude-Session:|🤖[[:space:]]*Generated with \[?Claude Code)' "$msg" > "$tmp" 2>/dev/null \
+  && mv "$tmp" "$msg" 2>/dev/null
+rm -f "$tmp" 2>/dev/null
+exit 0

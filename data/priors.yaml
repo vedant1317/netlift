@@ -1,0 +1,141 @@
+# NetLift — empirical priors for the simulator
+#
+# Every value here is either (a) sourced from published data with a citation, or
+# (b) an explicit modelling assumption marked ASSUMPTION with its reasoning.
+#
+# The distinction matters: the pitch claims the simulator's *marginals* are grounded in
+# real data. That claim is only defensible if the un-grounded parts are labelled.
+#
+# See docs/00-problem/market-research.md for source confidence levels.
+# See docs/01-methodology/simulator-dgp.md for how these are used.
+
+meta:
+  last_updated: "2026-08-23"
+  currency: INR
+
+# --- RTO base rates -----------------------------------------------------------------
+rto_rates:
+  cod_national_mean:
+    value: 0.26
+    source: "https://mediabrief.com/shipnotes-reveals-26-rto-rate-on-cod-orders-across-india/"
+    confidence: high
+    note: "Shipway 'ShipNotes' report: ~26% of non-prepaid orders returned."
+
+  cod_range:
+    low: 0.18          # Vadodara, lowest city in the ShipNotes report
+    high: 0.35         # Patna, highest city in the ShipNotes report
+    source: "https://mediabrief.com/shipnotes-reveals-26-rto-rate-on-cod-orders-across-india/"
+    confidence: medium
+    note: "Used to set the spread of the city/tier random effect, not as hard bounds."
+
+  prepaid_mean:
+    value: 0.02
+    source: "https://mediabrief.com/shipnotes-reveals-26-rto-rate-on-cod-orders-across-india/"
+    confidence: medium
+    note: >
+      Prepaid return rate <2%. Other sources cite 4-8% (bepragma.ai). We use the lower
+      figure for the prepaid-conversion intervention's effect size and treat the gap as a
+      sensitivity parameter, because the whole prepaid-conversion payoff depends on it.
+
+  prepaid_mean_alt:
+    value: 0.06
+    source: "https://www.bepragma.ai/blogs/rto-rates-kpi"
+    confidence: medium
+    note: "Pessimistic alternative for sensitivity analysis. Vendor source, incentive to overstate RTO."
+
+# --- Unit economics -----------------------------------------------------------------
+# The EV inequality in docs/01-methodology/economics.md consumes these.
+economics:
+  rto_cost_total:
+    low: 180
+    high: 240
+    source: "https://www.bepragma.ai/blogs/how-to-reduce-rto-in-indian-e-commerce-without-hurting-cod-orders"
+    confidence: medium
+    note: >
+      All-in cost of one RTO'd COD order: forward shipping + reverse logistics + processing.
+      Corroborated by a second Pragma page citing Rs 200-250 lost on a Rs 1,000 order.
+      TRADE SOURCE, NOT AUDITED - the merchant-configurable override is the real answer.
+
+  rto_cost_components:
+    # ASSUMPTION: the 180-240 total split into components. No published breakdown found.
+    # Split is used only for the root-cause/attribution narrative, never for headline numbers.
+    forward_freight: 70
+    reverse_freight: 80
+    handling: 25
+    damage_shrinkage: 20
+    confidence: low
+    note: "ASSUMPTION. Sums to 195, inside the sourced 180-240 band. Do not quote these individually."
+
+  contact_cost:
+    whatsapp: 1.0
+    sms: 2.0
+    ivr_call: 8.0
+    confidence: low
+    note: >
+      ASSUMPTION pending verification. Earlier research cited Rs 5-10 per merchant confirmation
+      contact from a Razorpay blog; that source is UNVERIFIED (see market-research.md open tasks).
+      Until confirmed, the uplift budget analysis MUST be reported as a sensitivity curve over
+      contact cost, not as a single number.
+
+  contribution_margin_rate:
+    value: 0.30
+    confidence: low
+    note: >
+      ASSUMPTION. Gross contribution margin as a fraction of order value for a typical D2C
+      catalogue. This is merchant-configurable and the demo exposes it as a slider precisely
+      because the whole decision flips on it.
+
+# --- Order value distribution -------------------------------------------------------
+order_value:
+  distribution: lognormal
+  median: 899
+  sigma: 0.75
+  min: 199
+  max: 14999
+  confidence: low
+  note: >
+    ASSUMPTION calibrated to plausible Indian D2C AOV. The exact shape matters less than the
+    SPREAD - the entire P1 argument is that decisions flip across order value, so the
+    distribution must span roughly Rs 300 to Rs 5,000 with real mass at both ends.
+
+# --- Address quality ----------------------------------------------------------------
+address_quality:
+  # Razorpay's own documented risk reasons, used to define defect classes for the LLM scorer.
+  source: "https://razorpay.com/docs/payments/magic-checkout/rto-analytics/risk-report/"
+  confidence: high
+  documented_defects:
+    - "contains many symbols"
+    - "gibberish content"
+    - "does not contain commas"
+  # ASSUMPTION: additional defect classes drawn from Indian addressing conventions.
+  modelled_defects:
+    - missing_house_or_flat_number
+    - landmark_only_navigation      # "opp Gupta General Store" with no street
+    - pin_locality_mismatch
+    - incomplete_locality
+    - transliteration_variance
+  prevalence_defective:
+    value: 0.22
+    confidence: low
+    note: "ASSUMPTION. Fraction of COD addresses carrying >=1 material defect."
+
+# --- Customer history ---------------------------------------------------------------
+customer:
+  # Razorpay documents "lower number of prepaid orders" as a risk reason.
+  source: "https://razorpay.com/docs/payments/magic-checkout/rto-analytics/risk-report/"
+  confidence: high
+  new_customer_fraction:
+    value: 0.45
+    confidence: low
+    note: "ASSUMPTION. Drives the cold-start discussion (gap 6, out of scope)."
+
+# --- Courier ------------------------------------------------------------------------
+courier:
+  # ASSUMPTION throughout. Needed for root-cause attribution (P3): an RTO caused by a courier
+  # that never attempted delivery is not the buyer's fault, and the incumbent design cannot tell.
+  confidence: low
+  partners: 4
+  failed_attempt_rate:
+    low: 0.02
+    high: 0.09
+    note: "Spread across partners; the point is that it VARIES and is confounded with buyer risk."
