@@ -994,12 +994,16 @@ def feedback_loop(
     )
 
     console.rule("[bold]The same operator, watching the honest ledger[/bold]")
+    reported_ratio = ledger.dashboard_rupees.iloc[-1] / ledger.dashboard_rupees.iloc[0]
+    improvement = dash.true_net_rupees.tail(4).mean() / ledger.true_net_rupees.tail(4).mean()
     console.print(
-        f"  Block rate settles at [green]{ledger.block_rate.tail(4).mean():.0%}[/green] "
-        f"(true optimum is ~11%), found from a logged 10% exploration arm.\n"
-        f"  Reported savings [dim]fall[/dim] to "
-        f"{ledger.dashboard_rupees.iloc[-1] / ledger.dashboard_rupees.iloc[0]:.1f}x -- which is "
-        f"exactly what a merchant\n  optimising the wrong number would read as failure.\n"
+        f"  Block rate settles at [green]{ledger.block_rate.tail(4).mean():.0%}[/green], found "
+        f"from a logged 10% exploration arm with no\n"
+        f"  access to ground truth. Measured directly, net is negative at every block rate in\n"
+        f"  this configuration, so the optimum is the floor -- and it goes there.\n\n"
+        f"  Its reported savings [dim]fall[/dim] to [yellow]{reported_ratio:.1f}x[/yellow] while "
+        f"it ends up [green]{improvement:.0f}x better off[/green].\n"
+        f"  Following the reported number and following the truth are anti-correlated.\n"
     )
 
     destroyed = ledger.true_net_rupees.tail(4).mean() - dash.true_net_rupees.tail(4).mean()
