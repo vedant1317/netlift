@@ -492,3 +492,87 @@ table. Today: **when you build your opponent, you will build it weak, and you wi
 because the result looks good.** All three are the same failure wearing different clothes — the
 error that flatters you is the one you stop debugging early. The tell was mechanical and I should
 learn it: a baseline that scores *worse than doing nothing* is never a finding, it is always a bug.
+
+---
+
+## 2026-08-30 · Day 8
+
+### The gate I set on day one failed, and I nearly measured it against the wrong baseline
+
+**What broke.** Two things, and the second is the one that matters.
+
+*First, a data bug.* The address generator drew locality and city independently, producing
+"Gomti Nagar, Pune" — Gomti Nagar is in Lucknow. **Every** address was internally inconsistent,
+which meant the `pin_locality_mismatch` defect was indistinguishable from the baseline and the label
+the scorer would be graded on carried no information at all. Caught by printing ten addresses and
+reading them, which took thirty seconds and should have been the first thing I did.
+
+*Second, the real one.* [ADR-0002](../02-architecture/adr/0002-llm-scope-address-parsing-only.md)
+set a gate on day one: if the address scorer does not improve the model, it comes out of the feature
+set. Day 8 ran it.
+
+My first run compared "model with address features" against "model without", using the existing
+`OBSERVED_COLUMNS` as the baseline. The scorer added +0.0016 AUC. I was about to write that down as
+the answer when I noticed what the baseline contained: `address_defect_count` and six
+`address_has_*` boolean flags.
+
+**No merchant has labelled address defect flags.** They are an artefact of my simulator. I had been
+handing the baseline the very information the scorer exists to *produce*, and then reporting that
+producing it added nothing. The comparison was meaningless in the scorer's favour and against it at
+the same time — it would have understated the feature while resting on a baseline that could not
+exist.
+
+**How I got out.** Rebuilt the comparison so the baseline is a model with **no address information
+at all**, which is what a real deployment starts from:
+
+| Feature set | Held-out AUC | vs baseline |
+|---|---:|---:|
+| No address information | 0.5839 | — |
+| + defect **count** only (one regex) | 0.5884 | +0.0045 |
+| **+ scorer features from text** | **0.5855** | **+0.0016** |
+| + true defect flags (unavailable in reality) | 0.5861 | +0.0022 |
+
+Decision value across five worlds: **+₹508 ± 1,931 — 0.3σ.** Noise. On defective addresses alone,
+−₹285. A one-line regex counting defects beats the full scorer, and neither is distinguishable from
+zero.
+
+**The gate failed, so I honoured it.** Address features are out of the risk model
+([ADR-0007](../02-architecture/adr/0007-drop-address-features-from-the-model.md)); the scorer stays
+as explainability, with a test asserting the features are absent from `FEATURES` so it cannot be
+quietly reversed.
+
+**What it actually changed.** Understanding *why* it failed turned a null into something useful. In
+the DGP, `address_quality = Beta(6,2) × 0.85^defect_count`. The Beta noise dominates: observable
+defects correlate with RTO at **r = 0.058**. There is almost nothing to find, however well the text
+is parsed.
+
+And **the 0.85 is an `ASSUMPTION` I invented with no source.** Sweeping it:
+
+| Defect penalty | corr(defects, RTO) | AUC gain |
+|---:|---:|---:|
+| 0.85 *(mine)* | 0.058 | +0.007 |
+| 0.70 | 0.104 | +0.020 |
+| 0.55 | 0.144 | +0.036 |
+
+So the honest output is a condition rather than a verdict: *an address scorer pays for itself when
+observable defects correlate with RTO at roughly r ≥ 0.10; ours correlate at 0.058, a number I chose
+and cannot source.* Market research says address quality is a top-two RTO cause, which points the
+other way — and that is a reason to distrust my parameter, **not** a licence to retune it until the
+feature wins.
+
+The temptation to do exactly that was strong and specific: this is an AI buildathon, and the gate
+just removed the LLM from the model. I want to record that I felt it, because "the assumption I
+invented happens to be the one that decides whether my most demo-friendly component survives" is the
+precise situation where a number gets quietly adjusted.
+
+**A separate honesty problem, unresolved.** There is no `ANTHROPIC_API_KEY` in this environment, so
+**every number above comes from the deterministic fallback.** The LLM path is implemented, cached,
+and unit-tested against injected failures — but it has never executed against the live API. That
+belongs in the README where a judge reads it first, not in a footnote where they find it themselves.
+
+**Lesson.** Day 5: front-load falsification. Day 6: put the null in the comparison. Day 7: your
+opponent will be built weak. Today: **check what the baseline already knows.** All four are the same
+question — *what is this number actually being compared against?* — and I have now got it wrong four
+different ways in four days. The recurring tell is that I only inspect the comparison when the
+result surprises me, which means a wrong comparison producing an unsurprising result would still be
+sitting in this repo.

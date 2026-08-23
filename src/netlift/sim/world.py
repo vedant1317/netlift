@@ -414,7 +414,13 @@ def generate(n: int, cfg: WorldConfig | None = None, seed: int | None = None) ->
     for action in ACTIONS:
         frame[f"y_rto__{action}"] = (u < frame[f"p_rto__{action}"]).astype(int)
 
-    return pd.DataFrame(frame)
+    out = pd.DataFrame(frame)
+    # Free-text addresses, generated FROM the defect flags so the LLM scorer can be graded
+    # against what was actually wrong. Imported lazily to keep sim.address's dependency on
+    # this module one-directional.
+    from netlift.sim.address import add_address_text
+
+    return add_address_text(out, seed=seed if seed is not None else get_seed())
 
 
 def feature_frame(df: pd.DataFrame) -> pd.DataFrame:

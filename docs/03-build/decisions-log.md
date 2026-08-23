@@ -204,3 +204,29 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
 - **All decision policies implement the simulator's `action_probabilities` contract**, so they flow
   through the same `log_decisions` seam. The evaluation harness cannot tell which code path produced
   a log, which is what makes the comparison trustworthy.
+
+---
+
+## 2026-08-30 — Day 8
+
+- **Honoured the ADR-0002 gate and dropped address features from the risk model**
+  ([ADR-0007](../02-architecture/adr/0007-drop-address-features-from-the-model.md)). +0.0016 AUC,
+  +₹508 ± 1,931 decision value. A one-line regex counting defects beat the full scorer.
+- **Enforced the drop with a test** (`test_address_features_are_not_in_the_risk_model`) rather than
+  a comment. Adding the features back now requires superseding an ADR, not editing a tuple.
+- **Rebuilt the comparison baseline.** The first run measured against a model that already had
+  `address_defect_count` and six `address_has_*` flags — features no merchant has, and precisely
+  what the scorer exists to produce. See [failures.md](failures.md#2026-08-30--day-8).
+- **Did not retune the 0.85 defect penalty** to rescue the feature, and recorded that the temptation
+  was real. Reported the sensitivity as a condition ("pays for itself at r ≳ 0.10") instead.
+- **Locality, city and PIN are now paired.** Drawing them independently made every address
+  internally inconsistent and destroyed the `pin_locality_mismatch` label entirely.
+- **`address_text` is logged but is not in `OBSERVED_COLUMNS`.** Free text cannot go through
+  `design_matrix`; the scorer converts it to numeric features instead.
+- **The deterministic fallback is a real scorer**, asserted by a test that it returns more than 8
+  distinct values and correlates < −0.7 with defect count. A stub returning 0.5 would have passed a
+  weaker test and failed the live demo.
+- **`PROMPT_VERSION` is part of the cache key.** A stale cache after a prompt edit is a silent
+  correctness bug and the kind nobody notices.
+- **Used `client.messages.parse(output_format=…)`** for structured output, per the documented SDK
+  surface, with `cache_control` on the system prompt since it is identical for every address.

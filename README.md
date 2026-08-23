@@ -85,6 +85,13 @@ bldg 4, 3rd flr"*. Razorpay's own risk reasons cite address defects, but no addr
 exists in the Magic Checkout feature set. This is the one place in the project where an LLM is
 genuinely the right tool.
 
+> **And it failed its own gate.** On day one we committed to dropping the address feature if it
+> didn't improve the model. It didn't — **+0.0016 AUC, +₹508 ± 1,931 (0.3σ)** — so it is out of the
+> risk model and stays only as explainability
+> ([ADR-0007](docs/02-architecture/adr/0007-drop-address-features-from-the-model.md)). A
+> pre-registered gate that fails and is honoured says more about the evaluation harness than a
+> feature that quietly helps.
+
 **4. It contacts persuadables, not high-risk customers.** Uplift modelling over the intervention set,
 assigned under a contact budget. Contacting a certain refuser wastes ₹8; so does contacting a
 certain acceptor.
@@ -105,6 +112,9 @@ This project makes claims about measurement validity, so it had better be straig
 - **Some competitive claims are arguments from absence** — a capability isn't in the docs, so we
   infer it isn't there. Those are labelled as such in the research, and phrased that way in the
   pitch.
+- **The LLM path has never run against the live API.** There was no `ANTHROPIC_API_KEY` available
+  during the build, so every measured address number comes from the deterministic fallback. The
+  Claude path is implemented, cached, and unit-tested against injected failures — and unproven.
 
 ## Documentation
 

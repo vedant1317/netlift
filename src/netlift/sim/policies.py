@@ -53,6 +53,9 @@ LOG_CORE_COLUMNS: tuple[str, ...] = (
     "would_block",
     "contribution_margin",
     "rto_cost",
+    # Free text, not a model feature. Deliberately NOT in OBSERVED_COLUMNS -- the design matrix
+    # cannot encode it. The LLM scorer consumes it and emits numeric features instead.
+    "address_text",
 )
 
 #: Order features are logged too -- any real system stores what it decided *on*, and the
@@ -258,6 +261,7 @@ def log_decisions(
             "contact_cost": contact,
             "contribution_margin": df["contribution_margin"].to_numpy(),
             "rto_cost": df["rto_cost"].to_numpy(),
+            "address_text": df["address_text"].to_numpy(),
         }
     )
     for col in OBSERVED_COLUMNS:
