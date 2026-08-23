@@ -122,3 +122,30 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
   distribution visibly non-normal at small ε; a symmetric interval would misrepresent it.
 - **Report effective sample size beside every estimate.** It is the number that distinguishes
   evidence from arithmetic, and `is_trustworthy` flags anything under 30 explored orders.
+
+---
+
+## 2026-08-27 — Day 5
+
+- **Central claim reframed from "overstates" to "has no interior optimum".** A metric that
+  overstates by a constant is still usable for ranking policies; one that is monotone in the blocked
+  set is not. The new claim follows from the metric's definition, so it is parameter-free — it
+  survives any argument about our `ASSUMPTION`-tagged priors. See
+  [failures.md](failures.md#2026-08-27--day-5).
+- **The demo runs at a 10% margin, not 30%.** The proposition is *most* damaging in a regime where
+  blocking genuinely earns money — showing it where the policy is already losing would look like
+  stacking the deck. Choosing the setting that flatters the opponent is the stronger move.
+- **`block_rate_sweep` lives in `ledger.py`** alongside `margin_sensitivity` and
+  `false_positive_floor`. All three are oracle analyses and belong behind the same boundary.
+  `ledger.py` is now ~230 lines; split if it passes 300.
+- **Wrote the falsification section by actually running the falsification.** F1 was a genuine
+  attempt to find a regime where the criticism fails. It found the monotonicity result instead.
+  Front-load this next time rather than treating it as a write-up step.
+- **F3 recorded as explicitly untested** rather than quietly deferred. A well-tuned 11% block rate
+  earns money, so Day 7's bar is a *well-tuned* incumbent, not a badly-tuned one. If EV decisioning
+  can't beat that, the pitch has to say so.
+- **README now leads with the finding table**, not with the architecture. A judge opening the repo
+  should hit the argument in the first screen.
+- **Manual line breaks in the `bias-demo` output** rather than letting rich wrap. Rich wraps to
+  terminal width, which broke sentences mid-phrase in the recording. Cosmetic, but the demo is
+  going in a video.

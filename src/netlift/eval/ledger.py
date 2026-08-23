@@ -160,3 +160,45 @@ def false_positive_floor(
             }
         )
     return pd.DataFrame(rows)
+
+
+def block_rate_sweep(
+    scenario,
+    block_rates: tuple[float, ...] = (0.01, 0.05, 0.11, 0.18, 0.25, 0.35, 0.45),
+    margin_rate: float | None = None,
+) -> pd.DataFrame:
+    """True net value vs the dashboard figure, as the policy blocks more.
+
+    Demonstrates the central proposition: `naive_saving` is a sum of non-negative terms over the
+    blocked set, so it is monotone non-decreasing in that set and its argmax is "block everything".
+    True value, in contrast, has an interior optimum. A merchant optimising the reported number is
+    therefore led past it, without bound.
+
+    Pass `margin_rate` to evaluate in a regime where blocking genuinely earns money -- the
+    proposition is most damaging exactly where the policy is otherwise working.
+    """
+    import numpy as np
+
+    from netlift.eval.naive import naive_blocked_count
+    from netlift.sim.policies import IncumbentPolicy, log_decisions
+
+    live = scenario.live.copy()
+    cfg = scenario.cfg
+    if margin_rate is not None:
+        live["contribution_margin"] = (live["order_value"] * margin_rate).round(2)
+        cfg = replace(cfg, margin_rate=margin_rate)
+
+    rows = []
+    for rate in block_rates:
+        policy = IncumbentPolicy.at_block_rate(scenario.scorer, live, float(rate))
+        log = log_decisions(policy, live, cfg, np.random.default_rng(77))
+        led = oracle_ledger(log, live, cfg, "incumbent")
+        rows.append(
+            {
+                "block_rate": rate,
+                "true_net_rupees": led.net_rupees,
+                "dashboard_rupees": naive_blocked_count(log).rupees,
+                "false_positive_rate": led.false_positive_rate,
+            }
+        )
+    return pd.DataFrame(rows)

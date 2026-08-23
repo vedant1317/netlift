@@ -267,3 +267,64 @@ belongs in the pitch — a merchant should be told which of these numbers to tru
 **Lesson.** When an estimator gets *worse* with more data, suspect the comparison before the
 estimator. And write the estimand down in words, next to the code, in a sentence that says which
 question is being answered — because "the ledger" is not a question, and I had two of them.
+
+---
+
+## 2026-08-27 · Day 5
+
+### I spent three days making the weaker version of my own argument
+
+**What broke.** Nothing. That is what took so long to notice.
+
+Since Day 3 the pitch had been: *the dashboard metric overstates savings, and is invariant to the
+margin that decides whether blocking was correct.* Both true, both demonstrated, both tested. I was
+ready to freeze it.
+
+While writing the falsification section I ran a block-rate sweep in a regime where blocking
+genuinely earns money — trying to falsify my own claim by finding a setting where the metric is
+roughly right. It never was. But the table showed something I had not been looking for:
+
+```
+block rate     true net    dashboard
+       1%       38,819      268,796
+      11%      103,991    1,385,399   <- true optimum
+      25%       -6,041    3,244,596
+      45%     -270,226    5,719,020
+```
+
+The right column never stops rising. The left column peaks at 11% and then falls through zero.
+
+**What I had been missing.** "Overstates" is a much weaker criticism than I had been treating it as.
+A metric that overstates by a constant factor is still perfectly usable — you can rank policies
+with it, tune against it, and land on the right answer. Bias in a decision metric is only fatal if
+it distorts the *ordering*.
+
+And this one does, in the worst possible way. `naive_saving` sums non-negative `rto_cost` terms over
+the blocked set, so blocking one more order can only increase it. It is **monotone non-decreasing in
+the blocked set**, which means its maximum over all policies is *block everything*. It has no
+interior optimum at all. A merchant tuning against it is not receiving a noisy signal — they are
+receiving a signal that points away from the optimum, without bound, forever.
+
+**How I got out.** Reframed the central claim around the monotonicity, and stated it as a
+proposition rather than a measurement: it follows from the metric's *form*, so it holds for any
+population, any base rate, any margin, any risk model. The simulator illustrates it; nothing about
+the argument depends on the simulator being realistic.
+
+Then measured the damage: following the reported number from its true optimum to a 45% block rate
+destroys ₹374,217 of real value while the dashboard reports a 4.1× improvement.
+
+**What it actually changed.** The claim is now parameter-free, which is the property I have been
+chasing since the Day 3 margin scare. Everything else in this project depends on
+`ASSUMPTION`-tagged priors and can be argued with. This cannot — it is arithmetic about the
+definition. Four tests pin it: monotonicity, no interior optimum for the dashboard, an interior
+optimum for the truth, and the value destroyed between them.
+
+It also, belatedly, explains why every vendor in this market converged on the same architecture.
+If your success metric is maximised by blocking more, the product will drift toward blocking more.
+Nobody had to decide that.
+
+**Lesson.** Having a defensible claim is not the same as having the strongest true claim, and the
+gap between them is invisible from the inside — the weaker version passes all its own tests. The
+thing that surfaced it was writing the falsification section, i.e. actively trying to prove myself
+wrong. Three days of confirmation would not have found it. Front-load the falsification attempt
+next time, rather than treating it as a write-up step.

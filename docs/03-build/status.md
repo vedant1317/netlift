@@ -3,105 +3,112 @@
 > **Rewrite this file at the end of every working session. Do not append to it.**
 > History lives in [`decisions-log.md`](decisions-log.md) and [`failures.md`](failures.md).
 
-- **Last updated:** 2026-08-26, end of Day 4
-- **Days elapsed:** 4 of 14 · **Deadline:** 2026-09-05
-- **Overall:** 🟢 on schedule. **The P0 thesis is now fully demonstrated.**
+- **Last updated:** 2026-08-27, end of Day 5
+- **Days elapsed:** 5 of 14 · **Deadline:** 2026-09-05
+- **Overall:** 🟢 **Phase A complete. Checkpoint passed. P2 is safe.**
 
 ## Where we are
 
-The evaluation harness works end to end. A merchant with nothing but a decision log — no
-counterfactuals, because nobody has those — can now recover the honest ledger.
+**The money slide is frozen.** `uv run netlift bias-demo` runs the whole argument from a fixed seed
+with no credentials.
 
-Measured at n=50,000, ε=10% (`uv run netlift estimators`):
+The central claim was upgraded today from "the metric overstates" to something parameter-free:
 
-| | Oracle | Estimated (DR) | 95% CI |
-|---|---|---|---|
-| Returns genuinely averted | 3,281 | **3,288** | — |
-| Genuine orders suppressed | 5,719 | **5,712** | — |
-| False-positive rate | 63.5% | **63.5%** | [60.2%, 66.8%] |
-| Net vs shipping everything | −₹1,289,425 | **−₹1,300,542** | [−1,493,694, −1,112,899] |
+> **`naive_saving` sums non-negative costs over the blocked set, so it is monotone in that set. Its
+> maximum is "block everything". It has no interior optimum.**
 
-And the estimator comparison, which is the demo:
+This follows from the metric's *form*, so it holds for any population, base rate, margin, or risk
+model. Nothing about it depends on the simulator being realistic — which is the property this
+project has been chasing since the Day 3 margin scare.
 
-| Method | Estimate | 95% CI | Covers truth |
-|---|---|---|---|
-| truth | 0.3646 | — | — |
-| **dm** | 0.2903 | [0.2891, 0.2913] | **NO** |
-| ips | 0.3811 | [0.3389, 0.4206] | yes |
-| snips | 0.3637 | [0.3309, 0.3963] | yes |
-| dr | 0.3653 | [0.3321, 0.3978] | yes |
+Measured consequence, in a regime where blocking genuinely earns money:
 
-The direct method — the obvious approach — is **30× more confident and wrong**. That contrast is
-the single most persuasive thing built so far.
+| Block rate | True net | Dashboard reports |
+|---:|---:|---:|
+| **11%** | **+₹103,991** ← true optimum | ₹1,385,399 |
+| 45% | −₹270,226 | ₹5,719,020 |
 
-**Still no NetLift risk model.** ADR-0001 held for the full four days.
+Following the reported number destroys ₹374,217 of real value while it reports a 4.1× improvement.
+
+## Checkpoint — 27 Aug: **PASSED**
+
+The bias demonstration produces a clean, reproducible, tested number. **P2 (uplift) is not cut.**
+
+## Falsification conditions
+
+Committed to in [problem-statement.md §8](../00-problem/problem-statement.md) before results.
+
+| | Condition | Status |
+|---|---|---|
+| **F1** | Naive metric roughly right in some realistic regime | **Not falsified.** Minimum overstatement 6.9× at a 1% block rate, where FPR is still 55.3% |
+| **F2** | Estimators cannot recover ground truth | **Not falsified.** IPS/SNIPS/DR cover at ε ∈ {2,5,10,20}% |
+| **F3** | Per-order EV doesn't beat tuned bucket thresholds | **Untested — Day 7.** A real risk: a *well-tuned* 11% block rate does earn money, so the bar is a well-tuned incumbent |
 
 ## Done and verified
 
 | Item | Verified by |
 |---|---|
-| **Days 1–3** — repo, docs, calibrated simulator, incumbent replica, decision log, naive metric | 35 tests |
-| `eval/estimators.py` — DM, IPS, SNIPS, DR + bootstrap intervals | 16 more tests |
-| Estimators read the log and nothing else | `test_estimators_never_touch_counterfactuals` (source-level) |
-| DM biased and confidently wrong | `test_direct_method_is_biased_and_confidently_wrong` |
-| IPS unbiased on average across 5 independent worlds | `test_ips_is_unbiased_on_average_across_worlds` |
-| DR survives a deliberately biased outcome model | `test_dr_survives_a_biased_outcome_model` |
-| Estimated ledger covers oracle at ε ∈ {2%, 5%, 10%, 20%} | `test_estimated_ledger_covers_truth_across_exploration_rates` |
-| Intervals narrow monotonically with exploration | `test_more_exploration_narrows_the_interval_monotonically` |
-| Zero propensity → zero weight, never NaN | fixed Day 4 |
-| `netlift estimators` CLI | manual run |
-| `estimators.md` incl. why contraction was deliberately **not** implemented | written before the code |
-| **51 tests pass, ruff clean** | `uv run pytest` |
+| **Days 1–4** — simulator, incumbent replica, decision log, naive metric, estimators | 51 tests |
+| `eval/ledger.block_rate_sweep` — the monotonicity demonstration | 7 more tests |
+| Naive metric monotone in the blocked set (structural) | `test_naive_metric_is_monotone_in_the_blocked_set` |
+| Dashboard has no interior optimum; truth does | `test_naive_metric_has_no_interior_optimum`, `test_true_value_does_have_an_interior_optimum` |
+| F1 tested across block rates 1–18% in a profitable regime | `test_f1_no_regime_where_the_naive_metric_is_close` |
+| Headline numbers reproducible at a fixed seed | `test_headline_numbers_are_reproducible` |
+| `netlift bias-demo` — four-act frozen demo | manual run |
+| `evaluation-protocol.md` with falsification results | written |
+| README carries the headline table | — |
+| **58 tests pass, ruff clean** | `uv run pytest` |
 
 ## In flight
 
-Nothing mid-edit. Day 4 closed cleanly.
+Nothing mid-edit. Phase A closed cleanly.
 
-## Next — Day 5 (27 Aug): the money slide
+## Next — Day 6 (28 Aug): the risk model, at last
 
-**Docs first:** `01-methodology/evaluation-protocol.md` — the four numbers, how each is estimated,
-and **what result would falsify the thesis**, stated operationally.
+**Docs first:** `lld/models.md`, `data-model.md`, ADR on calibration method.
 
-Then `uv run netlift bias-demo`: one reproducible command that prints, from a fixed seed —
+Then `src/netlift/models/`:
 
-```
-dashboard reports        +Rs X
-truth                    -Rs Y          overstatement N%
-doubly-robust estimate   -Rs Z          within W% of truth, CI [...]
-```
+1. `features.py` — extend `netlift/features.py` for the model's feature surface.
+2. `risk.py` — `HistGradientBoostingClassifier` for p(RTO | ship), trained on **shipped-only data
+   deliberately**, so the compounding selection bias can be shown.
+3. `calibration.py` — isotonic calibration, reliability diagram, ECE, Brier.
 
-Freeze it. Everything after Day 5 is the product half.
+**Check [open question Q5](../05-future/open-questions.md) FIRST — it is the most likely place this
+project is quietly wrong.** Isotonic calibration fit on shipped-only data is calibrated *for shipped
+orders*, which is not the population the policy decides over. Compare calibration on the exploration
+arm (an unbiased sample) against the shipped-only fit. If they diverge materially, calibration must
+be fit on the exploration arm alone, at a cost in sample size.
 
-**This is the 27 Aug checkpoint.** Current read: **low risk** — both halves already work
-independently, so Day 5 is presentation and a falsification section, not new machinery. P2 (uplift)
-looks safe.
+**Acceptance for Day 6:** a calibrated model with a reliability diagram, ECE and Brier reported, and
+an explicit answer to Q5 either way.
 
 ## Known-broken / rough edges
 
 - `netlift priors` skips nested values without a `value`/`low` key. Cosmetic; fix Day 7.
 - ₹5–10 contact cost and "one action per RTO risk type" remain **UNVERIFIED**, barred from the pitch.
-- `margin_sensitivity` hardcodes rng seed 77 rather than taking it from the scenario.
-- Rupee estimates are much noisier than rate estimates (heavy-tailed order value). Honest and
-  documented, but it means the *headline rupee figure* needs ε≥10% to be worth quoting.
-- Contact/intervention actions exist in the simulator but no policy selects them yet — P2, Day 10.
-  `contact_spend` is still always ₹0.
-- Bootstrap is 500 resamples in a Python loop; ~2s per estimate. Fine now, may need vectorising if
-  the dashboard calls it live on Day 11.
+- `block_rate_sweep` and `margin_sensitivity` both hardcode rng seed 77.
+- Rupee estimates much noisier than rate estimates (heavy-tailed order value). Documented and tested.
+- Contact/intervention actions exist in the simulator but no policy selects them — P2, Day 10.
+  `contact_spend` still always ₹0.
+- Bootstrap is a 500-iteration Python loop, ~2s per estimate. May need vectorising if the Day 11
+  dashboard calls it live.
+- Test suite now ~35s. Fine, but watch it.
 
 ## Verify current state in one command
 
 ```bash
-uv sync && uv run pytest && uv run netlift incumbent && uv run netlift estimators
+uv sync && uv run pytest && uv run netlift bias-demo
 ```
 
-Expect 51 passing tests, then six tables.
+Expect 58 passing tests and a four-act demo ending in the block-rate sweep.
 
 ## Schedule check
 
 | Phase | Days | Status |
 |---|---|---|
-| A — Instrument before model | 23–27 Aug | 🟢 Day 4/5 done |
-| B — Decision engine | 28–31 Aug | ⚪ not started |
+| A — Instrument before model | 23–27 Aug | ✅ **complete** |
+| B — Decision engine | 28–31 Aug | ⚪ next |
 | C — Uplift + surface | 1–3 Sep | ⚪ not started |
 | D — Ship | 4–5 Sep | ⚪ not started |
 

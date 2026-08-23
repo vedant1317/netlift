@@ -1,14 +1,124 @@
 # Evaluation protocol
 
-> **NOT YET WRITTEN.** Scheduled for **Day 5 (27 Aug)**. This stub exists so links resolve and so a cold reader
-> is not misled into thinking content is missing by accident.
+**Status:** stable · **Last updated:** 2026-08-27 · **Reproduce with:** `uv run netlift bias-demo`
 
-## Planned contents
+What this project measures, how, and — stated before the results — what would have proved it wrong.
 
-- The four-number ledger: averted / suppressed / contact spend / net rupees
-- Exactly how each is estimated, and the confidence intervals reported
-- Calibration metrics (reliability curve, ECE, Brier) and why they gate the EV maths
-- **What result would falsify the thesis** — stated operationally
+## 1. The four numbers
 
----
-See [build status](../03-build/status.md) for what currently exists.
+| Number | Definition | Estimated by |
+|---|---|---|
+| **Returns genuinely averted** | blocked orders that truly would have RTO'd | `\|W\| · μ̂_Y` |
+| **Genuine orders suppressed** | blocked orders that truly would have been delivered and paid | `\|W\| · (1 − μ̂_Y)` |
+| **Contact spend** | rupees spent on interventions | observed directly |
+| **Net ₹** | merchant profit vs shipping everything | `− \|W\| · μ̂_V` |
+
+`W` is the set of orders the **base policy would block** — not the set the exploring policy actually
+blocked. Those differ by exactly ε and answer different questions
+([failures.md, Day 4](../03-build/failures.md#2026-08-26--day-4)).
+
+Every figure is reported with a bootstrap 95% interval. Reporting the honest number bare would
+repeat the incumbent metric's central sin in better clothes.
+
+**Read rates before rupees.** Order value is lognormal, so `V(ship)` is heavy-tailed and its
+estimate converges far more slowly than the RTO rate's. At ε=10% the false-positive rate lands
+within 0.1 points of truth while the rupee figure still carries ±14%.
+
+## 2. The central proposition
+
+> **The dashboard metric has no interior maximum.**
+>
+> `naive_saving(π) = Σ_{i : π blocks i} rto_cost_i` is a sum of non-negative terms over the blocked
+> set. Blocking a further order can only add a non-negative term, so the metric is monotone
+> non-decreasing under any expansion of that set. Its argmax over all policies is therefore
+> **block everything.**
+
+This is a theorem about the metric's form, not an empirical claim about anyone's data. It does not
+depend on the base rate, the margin, the risk model, or the simulator being realistic. It holds for
+any population whatsoever.
+
+The consequence is sharper than "the metric overstates." A metric that overstates by a constant is
+still usable for ranking policies. This one **points the wrong way past the optimum**, without
+bound.
+
+### Measured (margin 10%, a regime where blocking genuinely earns money)
+
+Canonical output of `uv run netlift bias-demo` at seed 20260905, n=60,000:
+
+| Block rate | True net | Dashboard reports | Overstatement | False positives |
+|---:|---:|---:|---:|---:|
+| 1% | +₹38,819 | ₹268,796 | 6.9× | 55.3% |
+| 5% | +₹79,193 | ₹741,408 | 9.4× | 58.1% |
+| **11%** | **+₹103,991** ← true optimum | ₹1,385,399 | 13.3× | 60.0% |
+| 18% | +₹71,680 | ₹2,269,847 | 31.7× | 62.7% |
+| 25% | −₹6,041 | ₹3,244,596 | — | 64.6% |
+| 35% | −₹113,639 | ₹4,508,715 | — | 66.3% |
+| 45% | **−₹270,226** | ₹5,719,020 | — | 67.5% |
+
+A merchant optimising the reported number is led from +₹103,991 to −₹270,226 — destroying
+**₹374,217** of real value — while the dashboard congratulates them with a **4.1× improvement**.
+
+Note the two columns disagree about *direction*, not merely magnitude. Between 11% and 45% the true
+column falls by ₹374k while the reported column rises by ₹4.3M.
+
+## 3. Falsification conditions, and what happened
+
+These were committed to in the [problem statement §8](../00-problem/problem-statement.md) before
+the results were known.
+
+### F1 — "The naive metric is roughly right in realistic regimes"
+
+If the gap were small across plausible block rates, the criticism would be uninteresting.
+
+**Tested:** block rates from 2% to 45%, at both a loss-making margin (30%) and a profitable one
+(10%).
+
+**Result: not falsified.** No regime was found where the metric is close. The smallest overstatement
+observed was **6.9×**, at a 1% block rate where the policy blocks only the very highest-risk orders —
+and even there the false-positive rate is **55.3%**. By an 18% block rate the overstatement reaches
+**31.7×**.
+
+Asserted by `test_f1_no_regime_where_the_naive_metric_is_close`, which fails if any tested regime
+drops below 4×. If that test ever passes a near-accurate regime, this claim comes out of the pitch.
+
+### F2 — "The estimators cannot recover ground truth"
+
+If doubly-robust estimation could not recover the oracle value in a world where truth is visible,
+the harness would not work and nothing built on it could be trusted.
+
+**Tested:** ε ∈ {2%, 5%, 10%, 20%}, five independent worlds, against the oracle ledger.
+
+**Result: not falsified.** IPS, SNIPS and DR cover the truth at every exploration rate; intervals
+narrow monotonically with ε; IPS error averages to ~0 across worlds. The direct method fails, as
+predicted, and is retained in the demo for that reason.
+
+### F3 — "Per-order expected value does not beat bucket thresholds"
+
+If EV decisioning does not beat a tuned bucket threshold on net rupees, the second defect is real
+but not worth fixing.
+
+**Status: not yet tested.** Lands Day 7 with the decision engine. It is a genuine risk — §2's
+measured table shows a *well-tuned* block rate does earn money, so the bar is a well-tuned
+incumbent, not a badly-tuned one. Recorded here so it cannot quietly be dropped if the answer is
+inconvenient.
+
+## 4. What we do not claim
+
+- **Not** that blocking never works. §2 shows an 11% block rate earning +₹100k. The claim is about
+  the metric, not the practice.
+- **Not** that Razorpay's product is bad. The measurement flaw is category-wide, and the same
+  monotonicity argument applies to every vendor that reports "orders blocked" as a saving.
+- **Not** that the rupee figures transfer to any real merchant. They depend on `ASSUMPTION`-tagged
+  parameters in [`priors.yaml`](../../data/priors.yaml). What transfers is §2's proposition, which
+  is parameter-free.
+
+## 5. Reproducing
+
+```bash
+uv run netlift bias-demo          # the frozen headline, fixed seed
+uv run netlift estimators         # estimator validation table
+uv run netlift incumbent          # ledger, margin sensitivity, false-positive floor
+uv run pytest                     # every claim above is asserted somewhere
+```
+
+All of it runs with **no API credentials**, from a clean clone, at seed `20260905`.

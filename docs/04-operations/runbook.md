@@ -11,17 +11,17 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | Sourced priors, with confidence levels | `uv run netlift priors` |
 | Generate + validate the simulated population | `uv run netlift simulate --n 50000` |
 | Write the population to disk | `uv run netlift simulate --n 50000 --out data/processed/pop.parquet` |
-| **Incumbent replay: dashboard metric vs truth** | `uv run netlift incumbent` |
+| **THE HEADLINE — the frozen money slide** | `uv run netlift bias-demo` |
+| Incumbent replay: ledger, margin sensitivity, FP floor | `uv run netlift incumbent` |
 | **Estimators scored against the oracle** | `uv run netlift estimators` |
 | Estimators at a different exploration rate | `uv run netlift estimators --epsilon 0.05` |
-| Full test suite (51 tests) | `uv run pytest` |
+| Full test suite (58 tests) | `uv run pytest` |
 
 ## Scheduled
 
 | What | Command | Lands |
 |---|---|---|
-| **The bias demonstration** — naive vs DR vs estimated truth | `uv run netlift bias-demo` | Day 5 |
-| Four-number ledger, incumbent vs NetLift | `uv run netlift replay --policy incumbent --policy netlift` | Day 5 |
+| Four-number ledger, incumbent vs NetLift | `uv run netlift replay --policy incumbent --policy netlift` | Day 7 |
 | Calibration report (reliability, ECE, Brier) | `uv run netlift calibration-report` | Day 6 |
 | Uplift: incremental conversions per ₹100 | `uv run netlift uplift-report` | Day 10 |
 

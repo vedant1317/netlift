@@ -29,6 +29,33 @@ lending, essentially unapplied in Indian COD.
 Track 02 asks for *"honest metrics including false-positive cost."* That is precisely the number the
 incumbent architecture cannot produce.
 
+## The finding, in one table
+
+At a contribution margin where blocking genuinely earns money, as the policy blocks more
+(`uv run netlift bias-demo`):
+
+| Block rate | True net value | Dashboard reports |
+|---:|---:|---:|
+| 1% | +₹38,819 | ₹268,796 |
+| **11%** | **+₹103,991** ← true optimum | ₹1,385,399 |
+| 25% | −₹6,041 | ₹3,244,596 |
+| 45% | **−₹270,226** | ₹5,719,020 |
+
+The reported figure never stops rising. `naive_saving` sums non-negative costs over the blocked
+set, so blocking one more order can only increase it — **its maximum is "block everything", and it
+has no interior optimum at all.**
+
+That is a property of the metric's definition, not of this data. It holds for any population, base
+rate, margin, or risk model.
+
+So a merchant tuning against it isn't getting a noisy signal. They're getting one that points away
+from the optimum without bound: from **+₹103,991 to −₹270,226**, destroying ₹374,217 of real value,
+while the dashboard congratulates them with a **4.1× improvement**.
+
+It may also explain why every vendor in this market converged on the same architecture. If your
+success metric is maximised by blocking more, the product drifts toward blocking more. Nobody has
+to decide that.
+
 ## What NetLift does differently
 
 **1. It measures honestly.** A counterfactual evaluation harness — built *before* any model — with a
@@ -37,6 +64,11 @@ reports four numbers no competitor can:
 
 | returns genuinely averted | genuine orders suppressed | contact spend | **net ₹** |
 |---|---|---|---|
+
+From a decision log alone — no counterfactuals, because nobody has those — it recovers a
+false-positive rate of **63.8% [61.2%, 66.7%]** against a true 62.7%. The obvious approach (fit a
+model on shipped orders, predict on the blocked ones) returns an interval **27× narrower** that does
+not contain the truth. Confident, and wrong.
 
 **2. It decides in rupees, not risk tiers.** A ₹399 order and a ₹4,999 order at the same risk are
 *opposite* decisions. NetLift computes per-order expected value on calibrated probabilities:

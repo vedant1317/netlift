@@ -274,5 +274,119 @@ def estimators(
     )
 
 
+@app.command(name="bias-demo")
+def bias_demo(
+    n_live: int = typer.Option(60_000, help="Orders in the live period."),
+    epsilon: float = typer.Option(0.10, help="Share of would-block orders shipped anyway."),
+    margin_rate: float = typer.Option(
+        0.10, help="Contribution margin. Default is a regime where blocking genuinely earns money."
+    ),
+    seed: int | None = typer.Option(None, help="Override NETLIFT_SEED."),
+) -> None:
+    """THE HEADLINE. What the dashboard reports, what actually happened, and what we can recover."""
+    from netlift.eval.estimators import estimate_on_blocked, estimated_ledger
+    from netlift.eval.ledger import block_rate_sweep, oracle_ledger
+    from netlift.eval.naive import naive_blocked_count, naive_risk_weighted
+    from netlift.scenario import build_scenario
+
+    with console.status("Running the full pipeline from a fixed seed..."):
+        s = build_scenario(n_live=n_live, epsilon=epsilon, seed=seed)
+        truth = oracle_ledger(s.log_incumbent, s.live, s.cfg, "incumbent")
+        est = estimated_ledger(s.log_exploring, method="dr")
+        dm = estimate_on_blocked(s.log_exploring, "y_rto", "dm")
+        dr = estimate_on_blocked(s.log_exploring, "y_rto", "dr")
+        sweep = block_rate_sweep(s, margin_rate=margin_rate)
+
+    console.rule("[bold]1. What the merchant is told[/bold]")
+    naive = naive_blocked_count(s.log_incumbent)
+    charitable = naive_risk_weighted(s.log_incumbent)
+    console.print(
+        f'  Razorpay\'s RTO Insights reports [yellow]"Cost Saved by COD'
+        f' Intelligence"[/yellow],\n  derived from the orders it blocked.\n\n'
+        f"  On this population it would read"
+        f" [bold yellow]Rs {naive.rupees:,.0f}[/bold yellow] saved.\n"
+        f"  (Rs {charitable.rupees:,.0f} on a charitable, risk-weighted reading.)\n"
+    )
+
+    console.rule("[bold]2. What actually happened[/bold]")
+    t = Table(box=None)
+    t.add_column("", style="cyan")
+    t.add_column("", justify="right")
+    t.add_row("Orders blocked", f"{truth.n_blocked:,}")
+    t.add_row("  of which would truly have RTO'd", f"{truth.returns_averted:,}")
+    t.add_row(
+        "  of which were genuine customers",
+        f"[red]{truth.orders_suppressed:,}[/red]",
+    )
+    t.add_row("False-positive rate", f"[red]{truth.false_positive_rate:.1%}[/red]")
+    console.print(t)
+    console.print(
+        "\n  A blocked order never ships, so none of this is observable in production.\n"
+        "  It is visible here only because the simulator knows the counterfactual.\n"
+    )
+
+    console.rule("[bold]3. What we can recover from a decision log alone[/bold]")
+    r = Table(box=None)
+    r.add_column("", style="cyan")
+    r.add_column("Truth", justify="right", style="dim")
+    r.add_column("Recovered", justify="right")
+    r.add_column("95% CI", justify="right")
+    r.add_row(
+        "False-positive rate",
+        f"{truth.false_positive_rate:.1%}",
+        f"[green]{est.false_positive_rate:.1%}[/green]",
+        f"[{est.fpr_ci[0]:.1%}, {est.fpr_ci[1]:.1%}]",
+    )
+    r.add_row(
+        "Genuine orders suppressed",
+        f"{truth.orders_suppressed:,}",
+        f"[green]{est.orders_suppressed:,.0f}[/green]",
+        "",
+    )
+    console.print(r)
+    ratio = (dr.ci_high - dr.ci_low) / (dm.ci_high - dm.ci_low)
+    console.print(
+        f"\n  Doubly-robust, from a {epsilon:.0%} logged exploration arm.\n"
+        f"  No counterfactuals -- only what production could record.\n\n"
+        f"  The obvious approach (fit on shipped orders, predict on blocked)\n"
+        f"  gives [red]{dm.value:.4f}[/red], with an interval {ratio:.0f}x narrower. "
+        f"Confident, and wrong.\n"
+    )
+
+    console.rule("[bold]4. Why this metric cannot simply be 'used carefully'[/bold]")
+    best = sweep.loc[sweep["true_net_rupees"].idxmax()]
+    worst = sweep.iloc[-1]
+    sw = Table(title=f"At a {margin_rate:.0%} margin, where blocking genuinely earns money")
+    sw.add_column("Block rate", justify="right")
+    sw.add_column("True net", justify="right")
+    sw.add_column("Dashboard reports", justify="right", style="yellow")
+    for _, row in sweep.iterrows():
+        style = "green" if row.true_net_rupees >= 0 else "red"
+        mark = "  <- true optimum" if row.block_rate == best.block_rate else ""
+        sw.add_row(
+            f"{row.block_rate:.0%}",
+            f"[{style}]{row.true_net_rupees:,.0f}[/{style}]{mark}",
+            f"{row.dashboard_rupees:,.0f}",
+        )
+    console.print(sw)
+    destroyed = best.true_net_rupees - worst.true_net_rupees
+    growth = worst.dashboard_rupees / best.dashboard_rupees
+    console.print(
+        "  The dashboard figure sums non-negative terms over the blocked set,\n"
+        "  so it is monotone in that set: its maximum is [bold]block everything[/bold].\n"
+        "  There is no interior optimum to find. That is a property of the\n"
+        "  metric's form, not of this data.\n\n"
+        f"  A merchant optimising it is led from"
+        f" [green]+Rs {best.true_net_rupees:,.0f}[/green] to"
+        f" [red]Rs {worst.true_net_rupees:,.0f}[/red],\n"
+        f"  destroying [red]Rs {destroyed:,.0f}[/red] of real value, while the\n"
+        f"  reported number grows [yellow]{growth:.1f}x[/yellow].\n"
+    )
+    console.print(
+        "[dim]Reproduce: uv run netlift bias-demo  (seed 20260905, no credentials required)\n"
+        "Method: docs/01-methodology/evaluation-protocol.md[/dim]"
+    )
+
+
 if __name__ == "__main__":
     app()
