@@ -619,5 +619,69 @@ def address(
     )
 
 
+@app.command()
+def demo(
+    orders: int = typer.Option(5, help="Orders to walk through."),
+    margin_rate: float = typer.Option(0.10, help="Merchant contribution margin."),
+    seed: int | None = typer.Option(None, help="Override NETLIFT_SEED."),
+) -> None:
+    """The live path end to end: signed Razorpay webhook -> decision in rupees -> action."""
+    import numpy as np
+
+    from netlift.adapters.fixtures import make_webhook
+    from netlift.decide.economics import MerchantEconomics
+    from netlift.models.risk import RiskModel
+    from netlift.pipeline import DecisionPath
+    from netlift.scenario import build_scenario
+
+    with console.status("Building merchant state..."):
+        s = build_scenario(n_history=10_000, n_live=20_000, seed=seed)
+        path = DecisionPath(
+            risk=RiskModel().fit(s.log_exploring),
+            economics=MerchantEconomics(margin_rate=margin_rate),
+            orders=s.live,
+            epsilon=0.10,
+        )
+
+    mode = "LIVE test-mode calls" if path.adapter.live else "recorded fixtures (no credentials)"
+    console.print(f"[dim]Razorpay: {mode}. Signature verification is real either way.[/dim]\n")
+
+    rng = np.random.default_rng(7)
+    picked = s.live.sort_values("order_value").iloc[
+        np.linspace(200, len(s.live) - 200, orders).astype(int)
+    ]
+    for _, row in picked.iterrows():
+        raw, signature = make_webhook("order.paid", row["order_id"], row["order_value"])
+        event, decision = path.handle_webhook(raw, signature, rng)
+        if decision is None:
+            continue
+        colour = {"block": "red", "ship_cod": "green", "prepaid_offer": "yellow"}[decision.action]
+        console.print(
+            f"[bold]Order {decision.order_id}[/bold]  Rs {row['order_value']:,.0f}  "
+            f"[dim]webhook verified: {event.verified}[/dim]"
+        )
+        label = decision.action.upper() + ("  (EXPLORATION)" if decision.explored else "")
+        console.print(f"  -> [{colour}]{label}[/{colour}]   propensity {decision.propensity:.2f}")
+        console.print(f"     {decision.justification}")
+        if decision.address_note:
+            console.print(f"     [dim]{decision.address_note}[/dim]")
+        result = path.act(decision)
+        console.print(
+            f"     [dim]razorpay: {result.get('id') or 'no call -- order blocked'}[/dim]\n"
+        )
+
+    forged_raw, _ = make_webhook("order.paid", picked.iloc[0]["order_id"], 500.0)
+    bad_event, bad_decision = path.handle_webhook(forged_raw, "forged-signature")
+    console.print(
+        f"[bold]Forged signature[/bold] -> verified={bad_event.verified}, "
+        f"decision={bad_decision}. Nothing is processed; there is no warn-and-continue path.\n"
+    )
+    console.print(
+        "[dim]Real: Orders, Payments, Webhooks, Payment Links. Simulated: logistics and NDR\n"
+        "events. Razorpay exposes no RTO-scoring API, so NetLift computes its own and does not\n"
+        "claim otherwise. See docs/04-operations/razorpay-integration.md[/dim]"
+    )
+
+
 if __name__ == "__main__":
     app()

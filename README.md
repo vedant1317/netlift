@@ -112,9 +112,11 @@ This project makes claims about measurement validity, so it had better be straig
 - **Some competitive claims are arguments from absence** — a capability isn't in the docs, so we
   infer it isn't there. Those are labelled as such in the research, and phrased that way in the
   pitch.
-- **The LLM path has never run against the live API.** There was no `ANTHROPIC_API_KEY` available
-  during the build, so every measured address number comes from the deterministic fallback. The
-  Claude path is implemented, cached, and unit-tested against injected failures — and unproven.
+- **Neither external API has been called for real.** There was no `ANTHROPIC_API_KEY` and no
+  Razorpay test key available during the build, so the LLM scorer ran on its deterministic fallback
+  and the Razorpay path ran on recorded fixtures. Both are implemented and unit-tested — webhook
+  signature verification is real HMAC and fully exercised offline — but neither has touched a live
+  endpoint.
 
 ## Documentation
 

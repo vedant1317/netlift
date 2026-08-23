@@ -576,3 +576,61 @@ question — *what is this number actually being compared against?* — and I ha
 different ways in four days. The recurring tell is that I only inspect the comparison when the
 result surprises me, which means a wrong comparison producing an unsurprising result would still be
 sitting in this repo.
+
+---
+
+## 2026-08-31 · Day 9
+
+### Three boundary bugs, and only one of them raised an error
+
+**What broke.** The Razorpay adapter went together cleanly — signature verification passed on the
+first try, fixtures signed and verified, tampered bodies rejected. Then I wired the end-to-end path
+and it returned `None` for every order.
+
+**Bug 1 — order ids change type at a system boundary, silently.** Order ids are `np.int64` inside
+the simulator. Razorpay echoes them back in `receipt`, which is **text**. So
+`event.order_id not in self._by_id.index` was comparing `"6357"` against an index of integers, never
+matching, and `handle_webhook` returned "no decision" exactly as designed for an unknown order.
+
+No exception. No warning. A production system would have processed webhooks all day and quietly
+decided nothing, and the only symptom would have been a decision count of zero on a dashboard
+nobody was watching yet.
+
+**Bug 2 — I took the wrong entity out of the payload.** An `order.paid` webhook nests **both** a
+payment entity and an order entity under `payload`. Only the order carries `receipt` — our id; the
+payment carries `order_id`, which is Razorpay's. My `_first_entity` took whichever came first in
+dict order, so half the event types would have yielded an empty order id.
+
+I only caught this because I deliberately put `payment` first in the fixture. Had I written the
+fixture in the order that felt natural — order, then payment — the bug would have passed every test
+I wrote and shipped.
+
+**Bug 3 — `TypeError: Object of type int64 is not JSON serializable`**, when signing a fixture with
+a pandas order id. This one raised loudly and took ten seconds to fix. It is in this list only as a
+contrast.
+
+**How I got out.** Normalised at the boundary rather than at the call sites: order ids are coerced
+to `str` once, when the index is built and when a webhook is read. `_first_entity` now selects the
+entity that carries our own reference instead of trusting dict order. Fixture ids are coerced too.
+
+Three regression tests, and the one I care about most is
+`test_reserialising_the_body_breaks_the_signature` — which is not a bug I hit, but the one that
+would have been next: `json.dumps(json.loads(body))` changes whitespace and key order, the HMAC
+stops matching, and it is the single most common way this integration fails in production.
+
+**What it actually changed.** Bug 1 is the pattern worth keeping. Every failure this week that cost
+real time has been silent: Day 2's calibration fitted a sample and transferred wrong, Day 4's
+estimand answered a different question, Day 8's baseline already knew the answer. All produced
+plausible numbers. Bug 3 raised an exception and cost ten seconds.
+
+The lesson is not "test more" — I have 122 tests. It is that **the tests I write follow the shape of
+the code I just wrote**, so they inherit its assumptions. My fixture put `payment` first only
+because I was being deliberately awkward that morning. That is not a methodology.
+
+What actually caught these was running the whole path end to end and looking at the output — three
+orders, printed, read with my eyes. That found in one minute what the unit tests were structurally
+incapable of finding, because the unit tests and the code shared an author and a mental model.
+
+**Lesson.** Types are assumptions, and they are only checked where something raises. At a system
+boundary, normalise on the way in rather than trusting agreement — and print the end-to-end output
+and read it, before believing a green test suite.

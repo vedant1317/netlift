@@ -17,8 +17,9 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | **Calibration under selective labels** | `uv run netlift calibration` |
 | **F3: EV vs a tuned risk threshold** | `uv run netlift decide --margin-rate 0.10` |
 | **Address scorer + the gate it failed** | `uv run netlift address` |
+| **End-to-end: webhook -> decision -> action** | `uv run netlift demo` |
 | Estimators at a different exploration rate | `uv run netlift estimators --epsilon 0.05` |
-| Full test suite (100 tests, ~3 min) | `uv run pytest` |
+| Full test suite (122 tests, ~4 min) | `uv run pytest` |
 | Slow tests (full-scale populations) | `uv run pytest -m slow` |
 
 ## Scheduled

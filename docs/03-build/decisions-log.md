@@ -230,3 +230,28 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
   correctness bug and the kind nobody notices.
 - **Used `client.messages.parse(output_format=…)`** for structured output, per the documented SDK
   surface, with `cache_control` on the system prompt since it is identical for every address.
+
+---
+
+## 2026-08-31 — Day 9
+
+- **Live Razorpay keys are refused at construction**, with no override flag. This code creates
+  orders and payment links; a config mistake would create real ones. The prefix check is one line
+  and the failure mode it prevents is not recoverable.
+- **Fixtures put the `payment` entity before `order` deliberately.** Only the order carries
+  `receipt`, so this ordering breaks a naive "take the first entity" reader — which is exactly what
+  I had written. A fixture in the natural order would have passed every test and shipped the bug.
+- **Order ids are normalised to `str` at the boundary**, once, rather than at call sites. They are
+  `np.int64` internally and text in Razorpay's `receipt`; the mismatch produced no decision and no
+  error ([failures.md](failures.md#2026-08-31--day-9)).
+- **Amount conversion happens only at the adapter boundary.** Rupees inside, paise outside, rounded
+  half-up once. Converting in more than one place is how amounts drift.
+- **The adapter decides nothing.** It normalises payloads and hands them to `decide/`. Business
+  logic on an integration boundary is how integrations become unreplaceable.
+- **`pipeline.py` is a new top-level module**, not part of `adapters/` or `decide/`. It assembles
+  the product from both plus `models/`, and both of those must stay ignorant of it.
+- **`handle_webhook` takes an optional rng** so the demo is reproducible. The pitch video needs the
+  same three orders every run.
+- **Wrote `test_reserialising_the_body_breaks_the_signature` for a bug I did not hit.** It is the
+  most common way this integration fails in production, and the test documents the constraint for
+  whoever touches the verification path next.

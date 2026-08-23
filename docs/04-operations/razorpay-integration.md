@@ -1,6 +1,6 @@
 # Razorpay integration — what test mode does and does not expose
 
-**Status:** research complete, implementation Day 9 · **Sources checked:** 2026-08-23
+**Status:** implemented Day 9 · **Sources checked:** 2026-08-23 · **LLD:** [adapters.md](../02-architecture/lld/adapters.md)
 
 This document exists because the project's credibility depends on not overstating its integration.
 The thesis is about honest measurement; claiming an integration we don't have would undercut it more
@@ -70,6 +70,35 @@ Outcome logged → the four-number ledger
 
 Genuine Razorpay calls at both ends. Simulated logistics in the middle. Stated exactly this way in
 the README and the pitch.
+
+## Implementation notes
+
+**Signature verification** — `X-Razorpay-Signature`, HMAC-SHA256 over the **raw** request body,
+compared with `hmac.compare_digest`. Two details that fail silently when wrong:
+
+- the raw bytes are hashed, never a re-serialised dict (`json.dumps(json.loads(body))` changes
+  whitespace and key order, and the signature stops matching — the most common production failure
+  for this integration, guarded by `test_reserialising_the_body_breaks_the_signature`);
+- constant-time comparison, because `==` on an HMAC is a timing oracle.
+
+**Amounts cross in paise.** Razorpay takes currency subunits; NetLift works in rupees everywhere
+internally. Conversion happens once, at the boundary, rounded half-up.
+
+**Live keys are refused at construction.** A `key_id` without the `rzp_test_` prefix raises
+`LiveKeyRefused`. This code creates orders and payment links; there is deliberately no override.
+
+**An `order.paid` webhook nests two entities** — a payment and an order — and only the order carries
+`receipt`. The adapter selects the entity carrying our own reference rather than trusting dict
+order.
+
+## Running without credentials
+
+`adapters/fixtures.py` carries recorded payloads signed with a fixture secret, so the whole path
+including verification runs offline. `uv run netlift demo` exercises it end to end.
+
+**As of 2026-08-31 there are no Razorpay credentials in this environment**, so the live path is
+implemented and unit-tested but has never called the API. Same status as the LLM path, and stated in
+the README for the same reason.
 
 ## Setup
 
