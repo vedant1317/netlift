@@ -1,88 +1,84 @@
-import { Button, Eyebrow } from "../ui/Primitives.jsx";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import Divergence from "./Divergence.jsx";
-
-const rise = (delay) => ({
-  className: "animate-[fadeIn_.8s_ease-out]",
-  style: { animationDelay: `${delay}s` },
-});
+import HeroVisual from "./HeroVisual.jsx";
 
 export default function Hero({ onOpenDashboard }) {
   return (
-    <header className="relative overflow-hidden bg-rzp-navy text-white">
-      <div className="grid-fade absolute inset-0" aria-hidden="true" />
+    <header className="relative overflow-hidden bg-navy text-white">
       <div
-        className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full opacity-40 blur-[120px]"
-        style={{ background: "radial-gradient(circle, #305eff 0%, transparent 70%)" }}
+        className="pointer-events-none absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.05) 1px, transparent 1px)",
+          backgroundSize: "64px 64px",
+          maskImage: "radial-gradient(ellipse 70% 50% at 30% 0%, #000 40%, transparent 100%)",
+        }}
         aria-hidden="true"
       />
 
-      <nav className="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-rzp-bright text-[15px] font-semibold">
-            N
-          </span>
-          <span className="display text-lg">NetLift</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <a
-            href="https://github.com/vedant1317/netlift"
-            className="hidden text-sm text-white/60 transition-colors hover:text-white sm:block"
+      <nav className="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+        <span className="font-display text-[17px] font-medium tracking-tight">NetLift</span>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" asChild className="text-white/60 hover:bg-white/10 hover:text-white">
+            <a href="https://github.com/vedant1317/netlift">GitHub</a>
+          </Button>
+          <Button
+            size="sm"
+            onClick={onOpenDashboard}
+            className="bg-white/10 text-white hover:bg-white/15"
           >
-            GitHub
-          </a>
-          <Button variant="ghost" onClick={onOpenDashboard}>
-            Open dashboard
+            Dashboard
           </Button>
         </div>
       </nav>
 
-      <div className="relative mx-auto max-w-6xl px-6 pt-16 pb-8 text-center">
-        <div {...rise(0.05)}>
-          <Eyebrow tone="dark">Razorpay AI Buildathon · Track 02</Eyebrow>
+      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 pt-14 pb-20 lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:pt-20">
+        <div className="animate-[rise_.7s_ease-out]">
+          <span className="inline-flex items-center rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/60">
+            Razorpay AI Buildathon · Track 02
+          </span>
+
+          <h1 className="mt-6 text-[38px] leading-[1.06] tracking-[-0.03em] sm:text-[52px]">
+            Everyone ships a risk score.
+            <span className="block text-white/45">We ship the decision.</span>
+          </h1>
+
+          <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-white/55">
+            Indian COD loses ~26% of orders to RTO. Every product in this market blocks the risky
+            ones — and measures itself with a number that can only go up.
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Button onClick={onOpenDashboard} className="bg-white text-navy hover:bg-white/90">
+              See the evidence
+              <ArrowRight aria-hidden="true" />
+            </Button>
+            <Button
+              variant="ghost"
+              asChild
+              className="text-white/70 hover:bg-white/10 hover:text-white"
+            >
+              <a href="#finding">Read the finding</a>
+            </Button>
+          </div>
         </div>
 
-        <h1
-          {...rise(0.15)}
-          className="animate-[fadeIn_.8s_ease-out] mx-auto mt-7 max-w-4xl text-4xl leading-[1.08] sm:text-6xl"
-        >
-          Everyone ships a risk score.
-          <br />
-          <span className="bg-gradient-to-r from-[#8ab4ff] to-[#c7d9ff] bg-clip-text text-transparent">
-            We ship the decision.
-          </span>
-        </h1>
-
-        <p
-          {...rise(0.25)}
-          className="animate-[fadeIn_.8s_ease-out] mx-auto mt-6 max-w-2xl text-lg text-white/60"
-        >
-          Indian COD loses ~26% of orders to RTO. Every product in this market blocks the risky
-          ones — and measures itself with a number that can only go up.
-        </p>
-
-        <div
-          {...rise(0.35)}
-          className="animate-[fadeIn_.8s_ease-out] mt-8 flex flex-wrap items-center justify-center gap-3"
-        >
-          <Button onClick={onOpenDashboard}>
-            See the evidence
-            <span aria-hidden="true">→</span>
-          </Button>
-          <Button variant="ghost" as="a" href="#finding">
-            Read the finding
-          </Button>
+        <div className="animate-[rise_.9s_ease-out] lg:pl-4">
+          <HeroVisual />
         </div>
       </div>
 
-      <div
-        style={{ animationDelay: "0.5s" }}
-        className="animate-[fadeIn_.9s_ease-out] relative mx-auto max-w-4xl px-6 pb-20"
-      >
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-sm">
-          <p className="mb-5 text-center text-sm text-white/50">
-            Twelve retraining generations. Same model, same data, same merchant —
-            <span className="text-white/80"> only the number on their screen differs.</span>
-          </p>
+      <div className="relative mx-auto max-w-6xl px-6 pb-20">
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
+          <div className="mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="text-[15px] font-medium text-white">
+              Twelve retraining generations, two operators
+            </h2>
+            <p className="text-sm text-white/45">
+              Same model, same data, same merchant — only the number on their screen differs.
+            </p>
+          </div>
           <Divergence />
         </div>
       </div>

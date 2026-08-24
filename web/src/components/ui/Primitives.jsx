@@ -4,9 +4,9 @@ export function Button({ as = "button", variant = "primary", className = "", ...
   const Tag = as;
   const styles = {
     primary:
-      "bg-rzp-blue text-white hover:bg-rzp-bright shadow-[0_1px_2px_rgba(19,38,68,.2)]",
+      "bg-primary text-white hover:bg-primary-bright shadow-[0_1px_2px_rgba(19,38,68,.2)]",
     ghost: "border border-white/25 text-white hover:bg-white/10",
-    light: "border border-rzp-line text-rzp-slate hover:border-rzp-blue hover:text-rzp-blue",
+    light: "border border-border text-slate hover:border-primary hover:text-primary",
   }[variant];
   return (
     <Tag
@@ -20,7 +20,7 @@ export function Eyebrow({ children, tone = "light" }) {
   const styles =
     tone === "dark"
       ? "border-white/15 bg-white/5 text-white/70"
-      : "border-rzp-line bg-rzp-wash text-rzp-mute";
+      : "border-border bg-muted text-muted-foreground";
   return (
     <span
       className={`pill inline-flex items-center gap-2 border px-3 py-1 text-xs font-medium tracking-wide ${styles}`}
@@ -41,7 +41,7 @@ export function Section({ children, className = "", id }) {
 export function Card({ children, className = "" }) {
   return (
     <div
-      className={`rounded-2xl border border-rzp-line bg-white p-6 transition-shadow duration-300 hover:shadow-[0_8px_30px_rgba(19,38,68,.08)] ${className}`}
+      className={`rounded-2xl border border-border bg-white p-6 transition-shadow duration-300 hover:shadow-[0_8px_30px_rgba(19,38,68,.08)] ${className}`}
     >
       {children}
     </div>

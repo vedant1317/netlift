@@ -1,11 +1,14 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import path from "node:path";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: { "@": path.resolve(new URL(".", import.meta.url).pathname, "./src") },
+  },
   server: {
-    // The API runs separately; proxying keeps the frontend origin-clean in dev.
-    proxy: { "/api": { target: "http://127.0.0.1:8000", changeOrigin: true } },
+    proxy: { "/api": { target: "http://127.0.0.1:8123", changeOrigin: true } },
   },
 });

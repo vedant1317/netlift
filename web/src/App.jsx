@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Landing from "./Landing.jsx";
-import Dashboard from "./Dashboard.jsx";
+import Dashboard from "./features/dashboard/Dashboard.jsx";
 
 /**
  * Hash routing, so the dashboard is linkable and the back button works.
@@ -29,7 +29,7 @@ export default function App() {
   };
 
   return (
-    <div key={route} className="animate-[fadeIn_.3s_ease-out]">
+    <div key={route} className="animate-[rise_.3s_ease-out]">
       {route === "dashboard" ? (
         <Dashboard onBack={() => go("landing")} />
       ) : (

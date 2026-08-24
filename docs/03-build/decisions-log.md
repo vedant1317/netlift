@@ -333,3 +333,27 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
   thing in the project and the only one that lands in three seconds.
 - **The footer states plainly that this is not a Razorpay product.** Borrowing a visual language to
   fit an ecosystem is fine; implying endorsement is not.
+
+---
+
+## 2026-09-05 — dashboard rebuild (second pass)
+
+- **Loaded the `dataviz` and `react-frontend` skills before writing any of it**, rather than
+  designing by taste. Both changed the outcome materially.
+- **The block-rate sweep is now two stacked plots sharing an x-axis**, not two series on one. The
+  reported and true figures differ by ~15×, so a shared scale flattened the truth line into a
+  straight edge — the exact misreading this project exists to criticise, reproduced in our own chart.
+- **Series colours are validated by script, not chosen.** The first attempt used the brand amber
+  `#B26A00` as a series colour, which is a *status* colour used for a series, and it failed the
+  dark-surface lightness band. Final pairs pass in both modes.
+- **shadcn/ui for the component layer**, copied in over Radix primitives. They carry the
+  accessibility semantics; the tokens stay NetLift's.
+- **`useApi` renders four states and aborts in-flight requests.** The old fetches had neither, so
+  switching tabs quickly could paint the previous screen's numbers under the current heading.
+- **Metrics have no cards, borders or icons.** On a dense dashboard a box around every figure is
+  noise; whitespace and the type scale already group them.
+- **The hero shows the product's own output** — two orders at similar risk with opposite verdicts —
+  rather than an abstract illustration. It is the argument, and it reads in two seconds.
+- **Fixed the off-centre layout.** The sidebar previously sat inside a `max-w-7xl` wrapper, pushing
+  content left of true centre. Now a full-bleed shell with a fixed rail and the content column
+  centred in the remaining space.

@@ -69,8 +69,8 @@ export default function Divergence() {
 aria-label="Reported savings rising while true value falls, across twelve retraining generations">
         <defs>
           <linearGradient id="reportedFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#fbbf24" stopOpacity="0" />
+            <stop offset="0%" stopColor="#d95926" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#d95926" stopOpacity="0" />
           </linearGradient>
         </defs>
 
@@ -84,14 +84,14 @@ aria-label="Reported savings rising while true value falls, across twelve retrai
           fill="url(#reportedFill)"
           style={{ opacity: drawn ? 1 : 0, transition: immediate ? "none" : "opacity .8s ease 1.4s" }} />
 
-        <path d={path(REPORTED, rMin, rMax)} fill="none" stroke="#fbbf24" strokeWidth="2.5"
+        <path d={path(REPORTED, rMin, rMax)} fill="none" stroke="#d95926" strokeWidth="2.5"
           strokeLinecap="round" style={drawStyle()} />
-        <path d={path(TRUTH, tMin, tMax)} fill="none" stroke="#60a5fa" strokeWidth="2.5"
+        <path d={path(TRUTH, tMin, tMax)} fill="none" stroke="#5b8def" strokeWidth="2.5"
           strokeLinecap="round" style={drawStyle()} />
 
         <g style={{ opacity: drawn ? 1 : 0, transition: immediate ? "none" : "opacity .5s ease 2.1s" }}>
-          <text x={W - PAD.r + 6} y={PAD.t + 14} fill="#fbbf24" fontSize="12" fontWeight="500">4.3×</text>
-          <text x={W - PAD.r + 6} y={H - PAD.b - 4} fill="#60a5fa" fontSize="12" fontWeight="500">−₹408k</text>
+          <text x={W - PAD.r + 6} y={PAD.t + 14} fill="#d95926" fontSize="12" fontWeight="500">4.3×</text>
+          <text x={W - PAD.r + 6} y={H - PAD.b - 4} fill="#5b8def" fontSize="12" fontWeight="500">−₹408k</text>
         </g>
 
         {BLOCK.map((b, i) => (
@@ -105,10 +105,10 @@ aria-label="Reported savings rising while true value falls, across twelve retrai
 
       <div className="mt-4 flex flex-wrap items-center justify-center gap-6 text-xs">
         <span className="flex items-center gap-2 text-white/60">
-          <span className="h-0.5 w-6 rounded bg-[#fbbf24]" /> what the dashboard reports
+          <span className="h-0.5 w-6 rounded bg-[#d95926]" /> what the dashboard reports
         </span>
         <span className="flex items-center gap-2 text-white/60">
-          <span className="h-0.5 w-6 rounded bg-[#60a5fa]" /> what actually happened
+          <span className="h-0.5 w-6 rounded bg-[#5b8def]" /> what actually happened
         </span>
       </div>
     </div>

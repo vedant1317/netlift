@@ -1,29 +1,56 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;450;500;600&display=swap");
 @import "tailwindcss";
+@import "tw-animate-css";
 
-/* Palette sampled from razorpay.com's computed styles, 2026-09-05. NetLift is its own product;
-   this borrows the visual language of the ecosystem it plugs into, not the identity. */
+/*
+  Palette sampled from razorpay.com's computed styles (2026-09-05); NetLift is its own product and
+  says so in the footer. Chart series are NOT the brand accents: they are the reference categorical
+  slots, validated with the dataviz palette checker in both modes.
+
+    light  #2950DA / #EB6834   normal ΔE 40.0, CVD ΔE 30.1  PASS
+    dark   #5B8DEF / #D95926   normal ΔE 31.0, CVD ΔE 28.1  PASS
+*/
 @theme {
-  --color-rzp-blue: #2950da;
-  --color-rzp-bright: #305eff;
-  --color-rzp-navy: #132644;
-  --color-rzp-ink: #192839;
-  --color-rzp-slate: #40566d;
-  --color-rzp-mute: #5d6d86;
-  --color-rzp-line: #dfe3e9;
-  --color-rzp-wash: #f0f4f6;
+  --color-background: #ffffff;
+  --color-foreground: #192839;
+  --color-card: #ffffff;
+  --color-card-foreground: #192839;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #192839;
 
-  --color-good: #0f9d58;
-  --color-good-soft: #e6f4ec;
-  --color-bad: #d93025;
-  --color-bad-soft: #fdecea;
-  --color-warn: #b26a00;
-  --color-warn-soft: #fdf3e2;
+  --color-primary: #2950da;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #f4f6f9;
+  --color-secondary-foreground: #192839;
+
+  --color-muted: #f4f6f9;
+  --color-muted-foreground: #5d6d86;
+  --color-accent: #f4f6f9;
+  --color-accent-foreground: #192839;
+
+  --color-border: #e5e9f0;
+  --color-input: #e5e9f0;
+  --color-ring: #2950da;
+
+  /* Status. Never carries meaning alone -- always paired with an icon or a word. */
+  --color-pass: #0f7a45;
+  --color-fail: #c0281d;
+
+  /* Chart series, in fixed order. Never cycled, never reused for status. */
+  --color-series-1: #2950da;
+  --color-series-2: #eb6834;
+  --color-series-1-dark: #5b8def;
+  --color-series-2-dark: #d95926;
+
+  --color-navy: #132644;
+  --color-ink: #192839;
+  --color-slate: #40566d;
+  --color-primary-bright: #305eff;
 
   --font-display: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --radius: 0.5rem;
 }
 
 html {
@@ -31,57 +58,49 @@ html {
 }
 
 body {
-  background: #fff;
-  color: var(--color-rzp-ink);
+  background: var(--color-background);
+  color: var(--color-foreground);
   font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums;
+  font-feature-settings: "cv05" 1, "ss03" 1;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* Razorpay's headings are medium-weight and tight, not heavy. Getting this wrong is the
-   single most obvious way a clone reads as "not quite right". */
-h1, h2, h3, .display {
+/* Razorpay's headings are medium and tight, never heavy. Getting this wrong is the single most
+   obvious way a lookalike reads as not-quite-right. */
+h1, h2, h3, h4, .display {
   font-family: var(--font-display);
   font-weight: 500;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.022em;
 }
 
-.pill {
-  border-radius: 40px;
+/* Tabular figures for anything that lines up in a column -- and deliberately NOT for the large
+   standalone figures, where equal-width digits make numbers look mis-kerned. */
+.tnum, table, .metric-row {
+  font-variant-numeric: tabular-nums;
 }
 
-.grid-fade {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+.hero-figure {
+  font-variant-numeric: normal;
+  font-feature-settings: "ss01" 1;
 }
 
-/* Keyframe animations rather than JS-driven ones: a CSS animation that never gets a frame still
-   leaves the element at its final computed style, whereas a rAF-driven library leaves it at the
-   initial value -- invisible, with no error. Animation should only ever enhance. */
-@keyframes fadeIn {
-  from { transform: translateY(6px); }
+/* Animations animate transform only, never opacity: an animation applies its from-state the
+   instant it starts, so an opacity keyframe leaves content invisible wherever frames are
+   throttled. See docs/02-architecture/lld/web.md. */
+@keyframes rise {
+  from { transform: translateY(8px); }
   to { transform: translateY(0); }
-}
-
-/* Transform only, never opacity. An animation applies its from-state the moment it starts, so a
-   keyframe beginning at `opacity: 0` leaves content invisible wherever frames are throttled. A
-   transform-only keyframe degrades to "element sits where it belongs, fully visible". */
-@keyframes riseIn {
-  from { transform: translateY(10px); }
-  to { transform: translateY(0); }
-}
-
-@keyframes grow {
-  from { transform: scaleX(0); transform-origin: left; }
-  to { transform: scaleX(1); transform-origin: left; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
+}
+
+::selection {
+  background: #2950da22;
 }

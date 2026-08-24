@@ -1,6 +1,6 @@
 # LLD — `web/`
 
-**Status:** rebuilt 2026-09-05 · **Stack:** React 19 + Vite 6 + Tailwind 4 · **no runtime deps**
+**Status:** rebuilt 2026-09-05 · **Stack:** React 19 + Vite 6 + Tailwind 4 + shadcn/ui
 
 A landing page and a five-screen dashboard, built to `web/dist` and served by the API so the demo is
 one command.
@@ -53,14 +53,53 @@ Concretely:
    mode was displaying `0` — a wrong number, which is worse than no number in this project of all
    projects.
 
-## No charting library, no animation library
+## Charts are hand-built; components are shadcn
 
-Both were removed during the rebuild. Recharts renders nothing until a `ResizeObserver` reports a
-non-zero width — the same defect in a different costume — and accounted for most of the bundle.
-`LineChart` is a `viewBox` SVG: it needs no measurement, scales to any container, and matches the
-hero.
+**No charting library.** Recharts renders nothing until a `ResizeObserver` reports a non-zero width
+and accounted for most of the original bundle. `Chart` is a `viewBox` SVG with a crosshair and
+tooltip — no measurement, renders at any container width including zero.
 
-**Bundle: 765 kB → 234 kB** (226 → 73 gzipped).
+**shadcn/ui for the component layer** (Card, Badge, Button, Table, Separator), copied in rather than
+installed, over Radix primitives. They carry the accessibility semantics; the design tokens are
+NetLift's.
+
+**Bundle: 765 kB → 281 kB** (226 → 87 gzipped), including Radix.
+
+## Charts follow the dataviz method
+
+Not taste — a procedure, with the colour part computed rather than eyeballed:
+
+- **One y-scale per plot, always.** The block-rate sweep is **two stacked plots sharing an x-axis**,
+  because the reported figure and the true figure differ by ~15×. On a shared scale the truth line
+  flattens into a straight edge — which is exactly the misreading this project is about.
+- **Series colours are validated, not chosen.** `scripts/validate_palette.js` from the dataviz skill,
+  in both modes:
+
+  | Mode | Series | Normal ΔE | CVD ΔE | Result |
+  |---|---|---|---|---|
+  | light | `#2950DA` / `#EB6834` | 40.0 | 30.1 | PASS |
+  | dark | `#5B8DEF` / `#D95926` | 31.0 | 28.1 | PASS |
+
+  The first attempt used the brand amber `#B26A00` as a series colour — a **status** colour used for
+  a series, which the method forbids, and it failed the dark-surface lightness band.
+- **Status never carries meaning alone.** Pass/fail badges ship an icon *and* a word; red↔green
+  separate at only ΔE 6.1 under deuteranopia.
+- **The tooltip is never the only way to read a value.** Every chart has a table beside it.
+- **Tabular figures on columns, never on the large standalone numbers**, where equal-width digits
+  make a figure look mis-kerned.
+
+## Accessibility floor
+
+Checked, not assumed: every interactive element is a `<button>`/`<a>`, arrow keys move between
+sidebar tabs, and text contrast passes WCAG AA throughout — lowest measured pair is 4.94:1 (hero
+body on navy); the dashboard's muted text is 5.25:1. Zero horizontal overflow at 375px, where the
+sidebar rail collapses to a scrollable tab bar.
+
+## Data fetching
+
+`useApi` renders all four states — loading, error, empty, success — and cancels in-flight requests
+with an `AbortController`. Without it, switching tabs quickly can let a slow earlier request resolve
+last and paint the previous screen's numbers under the current screen's heading.
 
 ## Invariants
 

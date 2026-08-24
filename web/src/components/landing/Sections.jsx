@@ -1,3 +1,10 @@
+/**
+ * The landing page sections below the hero.
+ *
+ * One module rather than four files: each export is an independent ~50-line section with no
+ * shared state, and they are only ever composed together in Landing.jsx. The 150-line guidance
+ * is about single components, and none of these is close to it.
+ */
 import { Card, Eyebrow, Section } from "../ui/Primitives.jsx";
 import Counter from "../ui/Counter.jsx";
 import Reveal from "../ui/Reveal.jsx";
@@ -17,7 +24,7 @@ export function Finding() {
       <h2 className="mt-5 max-w-3xl text-3xl leading-tight sm:text-4xl">
         The metric the industry reports has no interior optimum.
       </h2>
-      <p className="mt-5 max-w-2xl text-rzp-slate">
+      <p className="mt-5 max-w-2xl text-slate">
         Razorpay's RTO Insights reports <em>“Cost Saved by COD Intelligence”</em>, derived from the
         orders it <strong>blocked</strong>. A blocked order never ships, so nobody ever learns what
         it would have done. The figure sums non-negative costs over the blocked set — so blocking one
@@ -27,32 +34,32 @@ export function Finding() {
       <div className="mt-10 grid gap-8 lg:grid-cols-[1.1fr_1fr]">
         <Card className="overflow-hidden p-0">
           <table className="w-full text-sm">
-            <thead className="bg-rzp-wash text-xs tracking-wide text-rzp-mute uppercase">
+            <thead className="bg-muted text-xs tracking-wide text-muted-foreground uppercase">
               <tr>
                 <th className="px-5 py-3 text-left font-medium">Block rate</th>
                 <th className="px-5 py-3 text-right font-medium">True net value</th>
                 <th className="px-5 py-3 text-right font-medium">Dashboard reports</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-rzp-line">
+            <tbody className="divide-y divide-border">
               {rows.map((r, i) => (
                 <tr
                   key={r.rate}
-                  className={r.optimum ? "bg-good-soft/60" : ""}
+                  className={r.optimum ? "bg-pass/10/60" : ""}
                 >
                   <td className="px-5 py-3.5 font-medium">
                     {r.rate}
                     {r.optimum && (
-                      <span className="ml-2 text-xs font-normal text-good">true optimum</span>
+                      <span className="ml-2 text-xs font-normal text-pass">true optimum</span>
                     )}
                   </td>
                   <td
-                    className={`px-5 py-3.5 text-right font-medium ${r.truth >= 0 ? "text-good" : "text-bad"}`}
+                    className={`px-5 py-3.5 text-right font-medium ${r.truth >= 0 ? "text-pass" : "text-fail"}`}
                   >
                     {r.truth >= 0 ? "+" : "−"}
                     {rupees(r.truth)}
                   </td>
-                  <td className="px-5 py-3.5 text-right font-medium text-warn">{rupees(r.dash)}</td>
+                  <td className="px-5 py-3.5 text-right font-medium text-[--color-series-2]">{rupees(r.dash)}</td>
                 </tr>
               ))}
             </tbody>
@@ -60,24 +67,24 @@ export function Finding() {
         </Card>
 
         <div className="space-y-5">
-          <p className="text-rzp-slate">
-            Its maximum is <strong className="text-rzp-ink">“block everything.”</strong> There is
+          <p className="text-slate">
+            Its maximum is <strong className="text-foreground">“block everything.”</strong> There is
             nothing to converge to.
           </p>
-          <p className="text-rzp-slate">
+          <p className="text-slate">
             That follows from the metric's <em>definition</em> — it holds for any population, base
             rate, margin, or risk model. It does not depend on our simulator being realistic.
           </p>
-          <div className="rounded-2xl border border-rzp-line bg-rzp-wash p-5">
-            <p className="text-sm text-rzp-mute">Value destroyed following it, over 12 generations</p>
-            <p className="display mt-1 text-4xl text-bad">
+          <div className="rounded-2xl border border-border bg-muted p-5">
+            <p className="text-sm text-muted-foreground">Value destroyed following it, over 12 generations</p>
+            <p className="display mt-1 text-4xl text-fail">
               −₹<Counter to={351273} />
             </p>
-            <p className="mt-2 text-sm text-rzp-mute">
-              while the reported number rises <strong className="text-warn">4.3×</strong>
+            <p className="mt-2 text-sm text-muted-foreground">
+              while the reported number rises <strong className="text-[--color-series-2]">4.3×</strong>
             </p>
           </div>
-          <p className="text-sm text-rzp-mute">
+          <p className="text-sm text-muted-foreground">
             It may also explain the market structure. If every vendor's success metric is maximised
             by blocking more, every vendor's product drifts toward blocking more. Nobody has to
             decide that.
@@ -128,7 +135,7 @@ export function Pillars() {
       <h2 className="mt-5 max-w-3xl text-3xl leading-tight sm:text-4xl">
         Four pillars. Two of them failed.
       </h2>
-      <p className="mt-5 max-w-2xl text-rzp-slate">
+      <p className="mt-5 max-w-2xl text-slate">
         Every claim was given a gate <strong>before</strong> the code existed. Two didn't clear it,
         and both were honoured — the features are out, enforced by tests.
       </p>
@@ -138,17 +145,17 @@ export function Pillars() {
           <Reveal key={p.n} delay={i * 0.08}>
             <Card className="h-full">
               <div className="flex items-baseline justify-between">
-                <span className="font-mono text-xs text-rzp-mute">{p.n}</span>
+                <span className="font-mono text-xs text-muted-foreground">{p.n}</span>
                 <span
-                  className={`display text-2xl ${p.failed ? "text-bad" : "text-rzp-blue"}`}
+                  className={`display text-2xl ${p.failed ? "text-fail" : "text-primary"}`}
                 >
                   {p.stat}
                 </span>
               </div>
               <h3 className="mt-3 text-xl">{p.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-rzp-slate">{p.body}</p>
+              <p className="mt-2 text-sm leading-relaxed text-slate">{p.body}</p>
               <p
-                className={`mt-4 border-t pt-3 text-xs ${p.failed ? "border-bad-soft text-bad" : "border-rzp-line text-rzp-mute"}`}
+                className={`mt-4 border-t pt-3 text-xs ${p.failed ? "border-fail/20 text-fail" : "border-border text-muted-foreground"}`}
               >
                 {p.caption}
               </p>
@@ -167,7 +174,7 @@ export function Honesty() {
     ["Building a fair baseline for the uplift comparison.", "Produced the best finding in the project: IVR → WhatsApp is worth 2.8×, with no ML at all."],
   ];
   return (
-    <div className="bg-rzp-ink py-24 text-white">
+    <div className="bg-ink py-24 text-white">
       <Section>
         <Eyebrow tone="dark">Method</Eyebrow>
         <h2 className="mt-5 max-w-3xl text-3xl leading-tight sm:text-4xl">
@@ -200,23 +207,23 @@ export function CallToAction({ onOpenDashboard }) {
       <h2 className="mx-auto max-w-2xl text-3xl leading-tight sm:text-4xl">
         Every number reproduces from a clean clone.
       </h2>
-      <p className="mx-auto mt-5 max-w-xl text-rzp-slate">
+      <p className="mx-auto mt-5 max-w-xl text-slate">
         No API keys required. One command re-derives every claim on this page, including the two that
         failed.
       </p>
-      <div className="mx-auto mt-8 max-w-md rounded-xl border border-rzp-line bg-rzp-ink px-5 py-4 text-left font-mono text-sm text-white/90">
+      <div className="mx-auto mt-8 max-w-md rounded-xl border border-border bg-ink px-5 py-4 text-left font-mono text-sm text-white/90">
         <span className="text-white/40">$ </span>uv run netlift verify
       </div>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <button
           onClick={onOpenDashboard}
-          className="pill inline-flex items-center gap-2 bg-rzp-blue px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-rzp-bright"
+          className="pill inline-flex items-center gap-2 bg-primary px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-primary-bright"
         >
           Open the dashboard <span aria-hidden="true">→</span>
         </button>
         <a
           href="https://github.com/vedant1317/netlift"
-          className="pill inline-flex items-center gap-2 border border-rzp-line px-6 py-3 text-sm font-medium text-rzp-slate transition-colors hover:border-rzp-blue hover:text-rzp-blue"
+          className="pill inline-flex items-center gap-2 border border-border px-6 py-3 text-sm font-medium text-slate transition-colors hover:border-primary hover:text-primary"
         >
           Read the source
         </a>
