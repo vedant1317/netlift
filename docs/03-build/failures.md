@@ -823,3 +823,59 @@ one was a *claim* producing plausible agreement. I wrote it on Day 1, cited a pa
 it in the README, and never tested it — because it sounded right and nothing depended on it being
 checked. The gates I set caught the things I *built*. Nothing was watching the things I merely
 *said*.
+
+---
+
+## 2026-09-05 · the UI rebuild
+
+### I made the content depend on the animation, four different ways
+
+**What broke.** Rebuilding the interface around Razorpay's visual language, I reached for the
+standard scroll-reveal pattern: start at `opacity: 0`, animate to 1 when the element enters the
+viewport. Every section, every card, every list row.
+
+Then I checked it in a browser pane that was not compositing frames, and **the entire page rendered
+white.** The text was in the DOM, correct, selectable by the DOM API — and invisible.
+
+**What was actually wrong**, in four escalating layers, each of which I "fixed" before finding the
+next:
+
+1. **JS-driven reveals.** `whileInView` sets `opacity: 0` and drives it to 1 on
+   `requestAnimationFrame`. No frames, no animation, permanent `opacity: 0`.
+2. **CSS transitions.** I switched to a class flip with a `transition`. Transitions *interpolate*,
+   and interpolation is also frame-driven. `getComputedStyle` returned 0 the whole time.
+3. **`AnimatePresence mode="wait"`.** Navigation to the dashboard silently did nothing: the URL
+   changed, the route state changed, and the new page never mounted — because the outgoing page's
+   *exit animation* had to finish first, and it never got a frame. **A route change gated on an
+   animation.**
+4. **CSS keyframes with `animation-fill-mode: backwards`.** The fill mode holds the from-state
+   until the animation starts. If it never starts, the from-state — `opacity: 0` — is forever.
+
+And a fifth, quieter one: `Counter` animated a number up from zero. With no frames it displayed
+**`0`** — not missing, not blank. A *wrong number*, rendered confidently, in a project whose entire
+thesis is about numbers that are confidently wrong.
+
+**How I got out.** One rule, applied everywhere: **animation may only ever enhance; it must never
+be what makes content visible or navigation happen.** Concretely —
+
+- `Reveal` sets the final style from JS with a failsafe timer, and **drops the transition entirely**
+  when the failsafe fires. Interpolating from the fallback would land back in the failure case.
+- Keyframes animate **transform only, never opacity**. Worst case the element sits where it belongs,
+  fully visible.
+- Routing and tab switching have no exit animations at all.
+- `Counter` writes the true value after a failsafe regardless of whether it ever counted.
+
+Verified: **zero elements at `opacity: 0`** anywhere in the app, on either route, across all five
+dashboard screens.
+
+**What it actually changed.** Chasing this replaced both animation dependencies with ~120 lines of
+CSS and one small component, and the bundle went from **765 kB to 234 kB** (226 → 73 gzipped). The
+charts went with it — Recharts renders nothing until a `ResizeObserver` reports a non-zero width, so
+it had the same defect in a different costume. A hand-rolled `viewBox` chart needs no measurement,
+draws at any container size, and matches the hero.
+
+**Lesson.** I spent twelve days making sure no *number* could be confidently wrong, then built an
+interface where the *content* could be confidently absent — and the failure mode was identical:
+silent, plausible-looking, no error. A blank panel and a dashboard reporting ₹2.9M of imaginary
+savings are the same bug wearing different clothes. It took a broken rendering environment to
+surface it; on my own machine every version of this looked perfect.

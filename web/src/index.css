@@ -1,19 +1,87 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600&display=swap");
 @import "tailwindcss";
 
+/* Palette sampled from razorpay.com's computed styles, 2026-09-05. NetLift is its own product;
+   this borrows the visual language of the ecosystem it plugs into, not the identity. */
 @theme {
-  --color-ink: #0f1115;
-  --color-panel: #171a21;
-  --color-edge: #262b36;
-  --color-muted: #8b93a7;
-  --color-good: #4ade80;
-  --color-bad: #f87171;
-  --color-warn: #fbbf24;
-  --color-accent: #60a5fa;
+  --color-rzp-blue: #2950da;
+  --color-rzp-bright: #305eff;
+  --color-rzp-navy: #132644;
+  --color-rzp-ink: #192839;
+  --color-rzp-slate: #40566d;
+  --color-rzp-mute: #5d6d86;
+  --color-rzp-line: #dfe3e9;
+  --color-rzp-wash: #f0f4f6;
+
+  --color-good: #0f9d58;
+  --color-good-soft: #e6f4ec;
+  --color-bad: #d93025;
+  --color-bad-soft: #fdecea;
+  --color-warn: #b26a00;
+  --color-warn-soft: #fdf3e2;
+
+  --font-display: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--color-ink);
-  color: #e6e9f0;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #fff;
+  color: var(--color-rzp-ink);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Razorpay's headings are medium-weight and tight, not heavy. Getting this wrong is the
+   single most obvious way a clone reads as "not quite right". */
+h1, h2, h3, .display {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.pill {
+  border-radius: 40px;
+}
+
+.grid-fade {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+}
+
+/* Keyframe animations rather than JS-driven ones: a CSS animation that never gets a frame still
+   leaves the element at its final computed style, whereas a rAF-driven library leaves it at the
+   initial value -- invisible, with no error. Animation should only ever enhance. */
+@keyframes fadeIn {
+  from { transform: translateY(6px); }
+  to { transform: translateY(0); }
+}
+
+/* Transform only, never opacity. An animation applies its from-state the moment it starts, so a
+   keyframe beginning at `opacity: 0` leaves content invisible wherever frames are throttled. A
+   transform-only keyframe degrades to "element sits where it belongs, fully visible". */
+@keyframes riseIn {
+  from { transform: translateY(10px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes grow {
+  from { transform: scaleX(0); transform-origin: left; }
+  to { transform: scaleX(1); transform-origin: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

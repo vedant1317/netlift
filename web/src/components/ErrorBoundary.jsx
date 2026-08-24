@@ -14,12 +14,12 @@ export default class ErrorBoundary extends Component {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <div className="rounded border border-bad/40 bg-bad/5 p-4 text-sm">
+      <div className="rounded-xl border border-bad/25 bg-bad-soft p-5 text-sm">
         <p className="font-medium text-bad">This panel failed to render</p>
-        <pre className="mt-2 overflow-x-auto text-xs whitespace-pre-wrap text-muted">
+        <pre className="mt-2 overflow-x-auto text-xs whitespace-pre-wrap text-rzp-slate">
           {String(this.state.error?.stack || this.state.error)}
         </pre>
-        <p className="mt-2 text-muted">
+        <p className="mt-2 text-rzp-mute">
           Every number here is also available from the CLI — see the runbook.
         </p>
       </div>

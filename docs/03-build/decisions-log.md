@@ -310,3 +310,26 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
   than not claiming it.
 - **Build frozen after Day 12.** Days 13–14 are writeup and submission, deliberately, so the last
   48 hours are not spent debugging.
+
+---
+
+## 2026-09-05 — the UI rebuild
+
+- **Sampled Razorpay's real palette and type from their computed styles** rather than guessing at
+  "fintech blue". The load-bearing detail is that their headings are weight 500 with tight tracking,
+  not bold — getting that wrong is what makes a lookalike read as not-quite-right.
+- **Dropped both `motion` and `recharts`.** Not for size alone: each had the same defect, which is
+  that content depended on frames arriving. Bundle went 765 kB → 234 kB as a side effect.
+- **One rule now shapes every component: animation may only enhance.** It must never be what makes
+  content visible or navigation happen. Four separate violations found and fixed
+  ([failures.md](failures.md#2026-09-05--the-ui-rebuild)).
+- **Keyframes animate transform only, never opacity.** An animation applies its from-state the
+  instant it starts; transform-only degrades to "visible, in the right place".
+- **No exit animations on routes or tabs.** `AnimatePresence mode="wait"` left navigation dead when
+  the exit animation never got a frame.
+- **Hand-rolled `LineChart` on a viewBox.** Needs no measurement, renders at any container width
+  including zero, and matches the hero chart's style.
+- **The landing page leads with the feedback loop**, not the architecture. It is the most visceral
+  thing in the project and the only one that lands in three seconds.
+- **The footer states plainly that this is not a Razorpay product.** Borrowing a visual language to
+  fit an ecosystem is fine; implying endorsement is not.
