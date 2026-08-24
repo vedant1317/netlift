@@ -3,7 +3,7 @@
 Everything else is done or in progress. Nothing here blocks the build — the whole project runs,
 tests, and demos with no credentials at all. These are the things I cannot do for you.
 
-Last updated: 2026-09-05 — key rotated, Razorpay live, build complete
+Last updated: 2026-09-05 — UI rebuilt, video script current, build complete
 
 ---
 
@@ -19,9 +19,13 @@ cd ~/Developer/netlift && git push
 ```
 
 ### 2. Record the 5-minute pitch video
-**Script is ready:** [`docs/03-build/video-script.md`](docs/03-build/video-script.md) — shot by
-shot, with exact commands, timings and the words to say. Every number in it reproduces from a clean
-clone (verified 2026-09-04).
+**Script is ready and current:** [`docs/03-build/video-script.md`](docs/03-build/video-script.md) —
+shot by shot, with exact commands, timings and the words to say. Rewritten 2026-09-05 to cover the
+landing page, the rebuilt dashboard, and the feedback-loop result (which is now the strongest thing
+in the pitch and did not exist when the first script was written).
+
+It includes an honesty table: say "live Razorpay test-mode calls" only because the keys are in
+`.env` — and do **not** claim Claude scores the address, because that key is not.
 
 Setup before recording:
 ```bash
