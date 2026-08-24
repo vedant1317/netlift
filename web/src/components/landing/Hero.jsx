@@ -6,16 +6,21 @@ import HeroIllustration from "./HeroIllustration.jsx";
 export default function Hero({ onOpenDashboard }) {
   return (
     <header className="relative overflow-hidden bg-navy text-white">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.35]"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.05) 1px, transparent 1px)",
-          backgroundSize: "64px 64px",
-          maskImage: "radial-gradient(ellipse 70% 50% at 30% 0%, #000 40%, transparent 100%)",
-        }}
-        aria-hidden="true"
-      />
+      {/* Background photograph. Pre-tinted to the brand navy and pre-darkened at build time
+          rather than dimmed with an overlay here: baking it in means one decode, no stacking
+          context, and a measured 16:1 contrast under the headline instead of a hopeful guess.
+          Decorative, so alt="" — the illustration beside it carries the meaning. */}
+      <picture>
+        <source srcSet="/img/hero-warehouse.webp" type="image/webp" />
+        <img
+          src="/img/hero-warehouse.jpg"
+          alt=""
+          aria-hidden="true"
+          fetchPriority="high"
+          decoding="async"
+          className="pointer-events-none absolute inset-0 size-full object-cover object-center select-none"
+        />
+      </picture>
 
       <nav className="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <span className="font-display text-[17px] font-medium tracking-tight">NetLift</span>

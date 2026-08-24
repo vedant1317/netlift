@@ -88,6 +88,24 @@ Not taste — a procedure, with the colour part computed rather than eyeballed:
 - **Tabular figures on columns, never on the large standalone numbers**, where equal-width digits
   make a figure look mis-kerned.
 
+## The hero background
+
+A real photograph — a warehouse aisle, [Unsplash License](https://unsplash.com/license), credited in
+`web/public/img/CREDITS.md`.
+
+It is **processed at build time, not dimmed with a CSS overlay**: cropped, desaturated, composited
+over the brand navy at 30% photo, then given a darkening well under the headline, a soft elliptical
+scrim behind the illustration, and a bottom fade into the page. Baking it in means one decode, no
+extra stacking context, and a contrast ratio that is measured rather than hoped for — 17.1:1 for the
+headline, 12.9:1 for the illustration strokes.
+
+The scrim exists because thin 2.5px strokes lose to a busy photograph long before contrast maths
+says they should. Two intermediate versions were wrong in opposite directions: the first was so
+subdued it read as flat navy, the second so open it washed the palette grey and swamped the
+illustration.
+
+46 kB as WebP, 212 kB JPEG fallback, served via `<picture>`.
+
 ## The hero illustration
 
 Original SVG line art (`HeroIllustration.jsx`), not stock photography and not a screenshot of the

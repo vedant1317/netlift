@@ -142,7 +142,11 @@ def mount_dashboard() -> bool:
     """
     if not (WEB_DIST / "index.html").exists():
         return False
-    app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
+    # Mount every static directory Vite emits, not just /assets. Hashed bundles live in assets/,
+    # but anything from web/public keeps its own path -- and a missing mount there fails silently
+    # as a broken image rather than an error anyone would notice.
+    for directory in sorted(p for p in WEB_DIST.iterdir() if p.is_dir()):
+        app.mount(f"/{directory.name}", StaticFiles(directory=directory), name=directory.name)
 
     @app.get("/")
     def index() -> FileResponse:
