@@ -1,4 +1,5 @@
 import Hero from "./Hero.jsx";
+import FeedbackLoop from "./FeedbackLoop.jsx";
 import Finding from "./Finding.jsx";
 import Pillars from "./Pillars.jsx";
 import Method from "./Method.jsx";
@@ -9,6 +10,7 @@ export default function Landing({ onOpenDashboard }) {
     <div>
       <Hero onOpenDashboard={onOpenDashboard} />
       <Finding />
+      <FeedbackLoop />
       <Pillars />
       <Method />
       <Close onOpenDashboard={onOpenDashboard} />

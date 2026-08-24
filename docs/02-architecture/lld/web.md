@@ -32,7 +32,7 @@ Organised by feature, not by kind — everything about a surface lives in one fo
 src/
 ├── components/ui/       shadcn primitives + Reveal, Counter
 ├── components/charts/   Chart (viewBox SVG, crosshair + tooltip)
-├── features/landing/    Hero, HeroIllustration, Divergence, Finding, Pillars, Method, Close
+├── features/landing/    Hero, Finding, FeedbackLoop (Divergence), Pillars, Method, Close
 ├── features/dashboard/  Dashboard shell + one Panel per screen, states, Metric, Provenance
 ├── hooks/useApi.js      fetch with four states and AbortController
 └── lib/utils.js         cn()
@@ -40,7 +40,7 @@ src/
 
 | Route | Sections |
 |---|---|
-| `#/` | Hero (photo + illustration) · the finding · four pillars · method · close |
+| `#/` | Hero · the finding · the feedback loop · four pillars · method · close |
 | `#/dashboard` | Live queue · the ledger · why the metric fails · calibration · gates |
 
 Landing and dashboard share the same token layer, type scale, shadcn primitives and number
@@ -107,38 +107,26 @@ Not taste — a procedure, with the colour part computed rather than eyeballed:
 - **Tabular figures on columns, never on the large standalone numbers**, where equal-width digits
   make a figure look mis-kerned.
 
-## The hero background
+## The hero
 
-A real photograph — a warehouse aisle, [Unsplash License](https://unsplash.com/license), credited in
-`web/public/img/CREDITS.md`.
+**Nothing but the hero.** A full-bleed photograph, the headline, one paragraph, two buttons. An
+earlier version carried an illustration and the twelve-generation chart inside the same `<header>`,
+which made the first screen argue three things at once. The chart is a strong enough result to own
+a section — it now does, immediately below — and the illustration went entirely: with the photograph
+behind it, two competing visuals read as clutter rather than support.
 
-It is **processed at build time, not dimmed with a CSS overlay**: cropped, desaturated, composited
-over the brand navy at 30% photo, then given a darkening well under the headline, a soft elliptical
-scrim behind the illustration, and a bottom fade into the page. Baking it in means one decode, no
-extra stacking context, and a contrast ratio that is measured rather than hoped for — 17.1:1 for the
-headline, 12.9:1 for the illustration strokes.
+The background is a real warehouse photograph ([Unsplash License](https://unsplash.com/license),
+credited in `web/public/img/CREDITS.md`), **processed at build time rather than dimmed with a CSS
+overlay**: cropped, desaturated, composited over the brand navy at 34% photo, then given a centred
+elliptical well with a blur inside it and a fade at top and bottom.
 
-The scrim exists because thin 2.5px strokes lose to a busy photograph long before contrast maths
-says they should. Two intermediate versions were wrong in opposite directions: the first was so
-subdued it read as flat navy, the second so open it washed the palette grey and swamped the
-illustration.
+Baking it in means one decode, no extra stacking context, and a contrast ratio that is measured
+rather than hoped for — **16.4:1** behind the copy, with the racking still legible out toward the
+corners (mean luminance 31 centre, 53 edges). The well is *centred* because the copy is; an earlier
+build had it weighted left for left-aligned text and a scrim on the right for the illustration, and
+both had to go with them.
 
-46 kB as WebP, 212 kB JPEG fallback, served via `<picture>`.
-
-## The hero illustration
-
-Original SVG line art (`HeroIllustration.jsx`), not stock photography and not a screenshot of the
-UI. It has one job: carry the concept — a parcel either completes or comes back — before anyone
-reads a word.
-
-Chosen over the alternatives deliberately. A stock photo of a delivery van says "logistics" and
-nothing about RTO, and carries licensing baggage in a public repo. A screenshot of the dashboard is
-just another box on a page that already has several. Line art is original, scales losslessly, costs
-~3 kB, and is the only option that states the actual idea.
-
-Two colours, both from the validated dark pair: blue for the route that completes, orange for the
-one that returns. The routes draw themselves with `stroke-dashoffset`; if frames never arrive the
-offset stays at its final value and the whole illustration is simply present.
+87 kB WebP, JPEG fallback, served via `<picture>`.
 
 ## Accessibility floor
 
