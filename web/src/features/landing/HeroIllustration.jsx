@@ -31,11 +31,14 @@ export default function HeroIllustration({ className = "" }) {
                animation: drawRoute 1.6s cubic-bezier(.16,1,.3,1) forwards; }
           .r2 { animation-delay: .45s; }
           .r3 { animation-delay: .8s; }
-          @keyframes appear { from { opacity: 0 } to { opacity: 1 } }
-          .late { opacity: 0; animation: appear .5s ease-out 1.5s forwards; }
+          /* Transform only. An opacity keyframe applies its from-state the instant the animation
+             starts, so anything based at opacity 0 stays invisible wherever frames are throttled --
+             the rule this project already learned the hard way, and then broke here. */
+          @keyframes settle { from { transform: translateY(4px) } to { transform: translateY(0) } }
+          .late { animation: settle .5s ease-out 1.4s both; }
           @media (prefers-reduced-motion: reduce) {
             .r { animation: none; stroke-dashoffset: 0 }
-            .late { animation: none; opacity: 1 }
+            .late { animation: none }
           }
         `}</style>
       </defs>

@@ -26,10 +26,29 @@ right*: Razorpay's headings are medium and tight, never heavy.
 
 ## Structure
 
-| Route | Screens |
+Organised by feature, not by kind — everything about a surface lives in one folder.
+
+```
+src/
+├── components/ui/       shadcn primitives + Reveal, Counter
+├── components/charts/   Chart (viewBox SVG, crosshair + tooltip)
+├── features/landing/    Hero, HeroIllustration, Divergence, Finding, Pillars, Method, Close
+├── features/dashboard/  Dashboard shell + one Panel per screen, states, Metric, Provenance
+├── hooks/useApi.js      fetch with four states and AbortController
+└── lib/utils.js         cn()
+```
+
+| Route | Sections |
 |---|---|
-| `#/` | Hero + animated divergence chart · the finding · four pillars · method · CTA |
+| `#/` | Hero (photo + illustration) · the finding · four pillars · method · close |
 | `#/dashboard` | Live queue · the ledger · why the metric fails · calibration · gates |
+
+Landing and dashboard share the same token layer, type scale, shadcn primitives and number
+formatting (`rupees()`, en-IN grouping throughout). The landing page was rebuilt on the dashboard's
+standard rather than kept as a separate visual language; a site where the marketing page and the
+product disagree about how a rupee is written reads as two projects.
+
+Largest component is 116 lines.
 
 ## The rule that shapes every component here
 

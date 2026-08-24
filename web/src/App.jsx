@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import Landing from "./Landing.jsx";
+import Landing from "./features/landing/Landing.jsx";
 import Dashboard from "./features/dashboard/Dashboard.jsx";
 
 /**
