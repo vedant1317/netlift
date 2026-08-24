@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Divergence from "./Divergence.jsx";
-import HeroVisual from "./HeroVisual.jsx";
+import HeroIllustration from "./HeroIllustration.jsx";
 
 export default function Hero({ onOpenDashboard }) {
   return (
@@ -64,8 +64,8 @@ export default function Hero({ onOpenDashboard }) {
           </div>
         </div>
 
-        <div className="animate-[rise_.9s_ease-out] lg:pl-4">
-          <HeroVisual />
+        <div className="animate-[rise_.9s_ease-out]">
+          <HeroIllustration className="w-full max-w-[460px] lg:max-w-none" />
         </div>
       </div>
 

@@ -88,6 +88,21 @@ Not taste — a procedure, with the colour part computed rather than eyeballed:
 - **Tabular figures on columns, never on the large standalone numbers**, where equal-width digits
   make a figure look mis-kerned.
 
+## The hero illustration
+
+Original SVG line art (`HeroIllustration.jsx`), not stock photography and not a screenshot of the
+UI. It has one job: carry the concept — a parcel either completes or comes back — before anyone
+reads a word.
+
+Chosen over the alternatives deliberately. A stock photo of a delivery van says "logistics" and
+nothing about RTO, and carries licensing baggage in a public repo. A screenshot of the dashboard is
+just another box on a page that already has several. Line art is original, scales losslessly, costs
+~3 kB, and is the only option that states the actual idea.
+
+Two colours, both from the validated dark pair: blue for the route that completes, orange for the
+one that returns. The routes draw themselves with `stroke-dashoffset`; if frames never arrive the
+offset stays at its final value and the whole illustration is simply present.
+
 ## Accessibility floor
 
 Checked, not assumed: every interactive element is a `<button>`/`<a>`, arrow keys move between
