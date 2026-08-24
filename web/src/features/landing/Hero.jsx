@@ -19,7 +19,9 @@ export default function Hero({ onOpenDashboard }) {
         />
       </picture>
 
-      <nav className="relative mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
+      {/* Out of flow, so the copy centres in the full hero rather than in the space the nav
+          leaves behind. In flow it consumed 72px at the top and left the block sitting low. */}
+      <nav className="absolute inset-x-0 top-0 z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
         <span className="font-display text-[17px] font-medium tracking-tight">NetLift</span>
         <div className="flex items-center gap-1">
           <Button
@@ -40,7 +42,7 @@ export default function Hero({ onOpenDashboard }) {
         </div>
       </nav>
 
-      <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 pb-24 text-center">
+      <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-6 py-24 text-center">
         <div className="animate-[rise_.7s_ease-out]">
           <span className="inline-flex items-center rounded-md border border-white/15 px-2.5 py-1 text-xs text-white/60">
             Razorpay AI Buildathon · Track 02

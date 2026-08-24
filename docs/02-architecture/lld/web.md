@@ -126,6 +126,11 @@ corners (mean luminance 31 centre, 53 edges). The well is *centred* because the 
 build had it weighted left for left-aligned text and a scrim on the right for the illustration, and
 both had to go with them.
 
+The nav is **absolutely positioned**, not in flow. In flow it consumed 72px at the top, so the
+centred copy sat low and left a dead band of empty photograph under the buttons — which reads as a
+gap rather than as composition. Out of flow, the copy centres in the full hero: 223px above, 206px
+below at 1440×900, a slight top bias being optically correct.
+
 87 kB WebP, JPEG fallback, served via `<picture>`.
 
 ## Accessibility floor
