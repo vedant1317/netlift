@@ -2,8 +2,13 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function Hero({ onOpenDashboard }) {
+  // min(88vh, 820px): the copy block is a fixed ~380px, so an uncapped 88vh kept adding empty
+  // photograph to both ends as the window grew — 272px of dead frame below the buttons at 1050px
+  // tall. The cap stops the hero growing past the point where the space reads as composition.
+  // Height stays content-driven below the cap, so a short or narrow window grows instead of
+  // clipping.
   return (
-    <header className="relative flex min-h-[88vh] flex-col overflow-hidden bg-navy text-white">
+    <header className="relative flex min-h-[min(88vh,820px)] flex-col overflow-hidden bg-navy text-white">
       {/* Background photograph, pre-tinted and pre-darkened at build time rather than dimmed with
           a CSS overlay: one decode, no extra stacking context, and a measured contrast ratio.
           Decorative — the headline carries the meaning. */}

@@ -128,8 +128,16 @@ both had to go with them.
 
 The nav is **absolutely positioned**, not in flow. In flow it consumed 72px at the top, so the
 centred copy sat low and left a dead band of empty photograph under the buttons — which reads as a
-gap rather than as composition. Out of flow, the copy centres in the full hero: 223px above, 206px
-below at 1440×900, a slight top bias being optically correct.
+gap rather than as composition. Out of flow, the copy centres in the full hero.
+
+The height is `min-h-[min(88vh,820px)]`, and the cap is the load-bearing half. The copy block is a
+fixed ~380px regardless of viewport, so an uncapped `88vh` spent every additional pixel of window
+height on empty photograph at both ends — 272px of dead frame below the buttons at 1050px tall,
+which the white 96px of the following section then extended into a 368px continuous run of nothing.
+Capped at 820px, and with the first section's top padding cut to 64px, that run is 284px and the
+lower band reads as the aisle receding rather than as margin. `min-height` (not `height`) keeps the
+box content-driven below the cap, so short and narrow windows grow instead of clipping: verified
+unclipped at 1680×1050, 1280×680 and 375×812.
 
 87 kB WebP, JPEG fallback, served via `<picture>`.
 

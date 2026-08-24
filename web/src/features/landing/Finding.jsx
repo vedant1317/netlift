@@ -13,7 +13,7 @@ const SWEEP = [
 
 export default function Finding() {
   return (
-    <section id="finding" className="mx-auto max-w-6xl px-6 py-24">
+    <section id="finding" className="mx-auto max-w-6xl px-6 pt-16 pb-24">
       <Reveal>
         <SectionHeading eyebrow="The finding" title="The reported metric has no interior optimum.">
           <p>
