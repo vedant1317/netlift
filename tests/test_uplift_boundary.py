@@ -375,9 +375,48 @@ def test_uplift_correlations_skip_arms_that_were_not_modelled():
 
 @pytest.mark.slow
 def test_measure_lambda_end_to_end():
-    """One real boundary point. Small worlds -- this checks wiring, not the reported numbers."""
-    point = measure_lambda(0.0, seeds=(11, 22), n_live=3000, n_history=3000)
+    """One real boundary point. Small worlds -- this checks wiring, not the reported numbers.
+
+    `n_live` cannot go below ~6,000 here and it is not a tuning knob. `measure_world` splits the
+    live frame 50/50 for train/test, and the pilot's half is spread over five arms, so n_live=3,000
+    leaves ~300 observations per arm against `TLearner.MIN_ARM_OBSERVATIONS = 500` -- and the
+    T-learner correctly refuses to fit. 10,000 leaves headroom for the split being random rather
+    than exact. See `test_the_tlearner_refuses_a_pilot_too_thin_to_learn_from`, which pins that
+    guard so this test cannot be "fixed" by weakening it.
+    """
+    point = measure_lambda(0.0, seeds=(11, 22), n_live=10_000, n_history=3000)
     assert len(point.worlds) == 2
     assert set(point.worlds[0].per_100) == set(ARMS)
     assert point.gate.n == 2
     assert 0.0 <= point.correlation.mean <= 1.0
+
+
+def test_the_tlearner_refuses_a_pilot_too_thin_to_learn_from():
+    """The guard that caught the misconfigured test above, pinned so it stays loud.
+
+    A T-learner fitted on a few hundred observations per arm would return uplift estimates that are
+    noise, and every downstream number -- the gate, the boundary, the correlation -- would look
+    entirely plausible. `NotRandomised` is the difference between a wrong answer and no answer,
+    which is the distinction this whole project is about.
+
+    n_live=2,000 is chosen against the measured threshold, not guessed: the pilot's control arm
+    holds 381 rows there and 602 at n_live=3,000, against `MIN_ARM_OBSERVATIONS = 500`. The
+    assertion below re-measures it, so this test fails loudly if the fixture ever stops being thin
+    rather than passing for the wrong reason.
+    """
+    from netlift.scenario import build_scenario
+    from netlift.uplift.tlearner import (
+        CONTROL_ARM,
+        MIN_ARM_OBSERVATIONS,
+        NotRandomised,
+        TLearner,
+    )
+
+    scenario = build_scenario(n_history=2_000, n_live=2_000, seed=11)
+    thin = scenario.log_pilot
+    control = int((thin["action"] == CONTROL_ARM).sum())
+    assert control < MIN_ARM_OBSERVATIONS, (
+        f"fixture is no longer thin ({control} control rows) -- this test would pass vacuously"
+    )
+    with pytest.raises(NotRandomised, match="too few observations"):
+        TLearner().fit(thin)

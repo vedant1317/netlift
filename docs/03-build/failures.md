@@ -1088,3 +1088,38 @@ defect: **I checked that the artifact of rigour existed, never that it had teeth
 reversal condition is not "is it written down" but "can I run it today, and would I be embarrassed
 if I did?" I ran this one and it corrected me — which is the only evidence that any of the others
 were worth writing.
+
+### I committed a test I had never run
+
+**What broke.** The default test run excludes anything marked `slow` (`addopts = "-q -m 'not
+slow'"`). I ran the full fast suite — 283 green — and committed. Then I ran `-m slow` and got
+`..F`: `test_measure_lambda_end_to_end` had never executed, and it failed immediately.
+
+**What was actually wrong.** The test called `measure_lambda(..., n_live=3000)`. `measure_world`
+splits the live frame 50/50 into train and test, and the pilot half is spread over five arms, so
+n_live=3,000 leaves ~300 observations per arm against `MIN_ARM_OBSERVATIONS = 500`. The T-learner
+raised `NotRandomised` and refused to fit.
+
+**The code was right.** That guard is doing exactly what it should: a T-learner fitted on 300
+observations per arm returns noise, and every number downstream — the gate, the boundary, the
+correlation — would have looked completely plausible. It is the difference between a wrong answer
+and no answer, which is the distinction this entire project is about.
+
+**Then my fix was wrong too, and its own non-vacuity check caught it.** I added a test pinning that
+guard, asserting the fixture was too thin to fit — and asserted the thinness first, as the
+convention adopted earlier that day requires. It failed: at n_live=3,000 the *raw* pilot log holds
+602 control rows, comfortably above the minimum. The thinness only appears after `measure_world`
+halves the frame, which I had reasoned past. Measured properly, the threshold sits between 2,000
+(381 rows) and 3,000 (602 rows), so the fixture moved to 2,000.
+
+**Lesson.** Two in one failure. First: **a test excluded from the default run is a test you have not
+run**, and I committed one on the strength of a green suite that never touched it. The slow marker
+was for runtime, but the effect was the same as the vacuous test found earlier — a check that looks
+like coverage and never executes. It is now named in the runbook, because `-m slow` also contains
+the only assertion of F3's actual verdict.
+
+Second, and more useful: **the non-vacuity convention paid for itself within hours of being
+adopted.** I wrote a guard test on a premise that was simply false, and the assertion I had added
+purely as a matter of discipline is what told me. Had I written the obvious version — just
+`pytest.raises(NotRandomised)` — it would have failed and I would have concluded the guard was
+broken, when the fixture was wrong.
