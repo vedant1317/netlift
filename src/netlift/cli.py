@@ -490,11 +490,13 @@ def decide(
         t1.add_row(labels[row["arm"]], cell, f"{row['sd']:,.0f}")
     console.print(t1)
 
-    verdict_style = "green" if result.sigma > 2 else "yellow"
+    d = result.difference
+    verdict_style = "green" if result.gate_passed else "yellow"
     console.print(
-        f"\n  EV - bucket: [bold]{result.ev_minus_bucket:,.0f}[/bold] "
-        f"+/- {result.ev_minus_bucket_sd:,.0f}  "
-        f"([{verdict_style}]{result.sigma:.1f} sigma -- {result.verdict}[/{verdict_style}])\n"
+        f"\n  EV - bucket: [bold]{result.ev_minus_bucket:,.0f}[/bold]  "
+        f"95% CI [{d.ci_low:,.0f}, {d.ci_high:,.0f}]  "
+        f"([{verdict_style}]t({d.df})={d.t:.2f}, p={d.p_value:.4f} -- {result.verdict}"
+        f"[/{verdict_style}])\n"
         f"  NetLift captures [bold]{result.oracle_share:.0%}[/bold] of the lift an oracle could "
         f"get. The rest is model quality,\n  not the decision rule.\n"
         f"  Exploration at 10% costs Rs {result.exploration_cost:,.0f} "
@@ -548,6 +550,7 @@ def address(
     """The address scorer, what it detects, and the pre-registered gate it failed."""
     import numpy as np
 
+    from netlift.eval.address_gate import run_address_gate
     from netlift.llm.address import DEFECT_TAGS, LLMAddressScorer, heuristic_assess
     from netlift.scenario import build_scenario
 
@@ -595,27 +598,59 @@ def address(
     )
 
     console.rule("[bold]3. The gate it was given in advance -- and failed[/bold]")
+    console.print(
+        "  [dim]Recomputing across 5 independent worlds. This takes about a minute -- it is a\n"
+        "  real run, not a printout. Until 2026-08-25 this section printed hardcoded numbers\n"
+        "  that no code computed; see ADR-0010.[/dim]\n"
+    )
+    with console.status("Running the address gate..."):
+        gate = run_address_gate(margin_rate=0.10)
+
     t2 = Table(box=None)
     t2.add_column("Feature set", style="cyan")
     t2.add_column("Held-out AUC", justify="right")
     t2.add_column("vs baseline", justify="right")
-    t2.add_row("no address information", "0.5839", "—")
-    t2.add_row("+ defect count only (one regex)", "0.5884", "+0.0045")
-    t2.add_row("+ scorer features from text", "0.5855", "[red]+0.0016[/red]")
+    t2.add_column("net Rs", justify="right")
+    for row in gate.table.itertuples():
+        delta = "-" if row.arm == "none" else f"{row.auc_vs_baseline:+.4f}"
+        style = "red" if row.arm == "scorer" else ""
+        cell = f"[{style}]{delta}[/{style}]" if style else delta
+        t2.add_row(row.label, f"{row.auc_mean:.4f}", cell, f"{row.net_rupees_mean:,.0f}")
     console.print(t2)
+
+    d = gate.value_difference
+    a = gate.auc_difference
     console.print(
-        "\n  Decision value across five worlds: [red]+Rs 508 +/- 1,931[/red] (0.3 sigma). Noise.\n"
-        "  ADR-0002 set this gate before the scorer was built, so the features are\n"
-        "  [bold]dropped from the risk model[/bold] and the scorer stays as explainability.\n"
+        f"\n  Scorer vs no address information, {gate.n_worlds} worlds, held out:\n"
+        f"    decision value  [bold]{d.mean:+,.0f}[/bold] Rs  "
+        f"95% CI [{d.ci_low:+,.0f}, {d.ci_high:+,.0f}]  t({d.df})={d.t:.2f}, p={d.p_value:.3f}\n"
+        f"    held-out AUC    [bold]{a.mean:+.4f}[/bold]     "
+        f"95% CI [{a.ci_low:+.4f}, {a.ci_high:+.4f}]  t({a.df})={a.t:.2f}, p={a.p_value:.3f}\n"
+    )
+    verdict = "PASSED" if gate.gate_passed else "FAILED"
+    colour = "green" if gate.gate_passed else "red"
+    console.print(
+        f"  Pre-registered gate (ADR-0002): [{colour}]{verdict}[/{colour}]  "
+        f"-- both intervals straddle zero.\n"
+        f"  The scorer stays as [bold]explainability[/bold]; its features are out of the model.\n"
+        f"  [dim]Scorer path: {gate.scorer_source}. "
+        f"{gate.n_test_orders:,} held-out orders per world.[/dim]\n"
+    )
+
+    blast = gate.blast_radius_value
+    blast_auc = gate.blast_radius_auc
+    console.print(
+        "  [bold]What honouring that decision costs[/bold] -- ADR-0007 said these features were\n"
+        "  removed on 2026-08-30; the code kept training on them until 2026-08-25 (ADR-0010):\n"
+        f"    held-out AUC    [red]{blast_auc.mean:+.4f}[/red]  "
+        f"[{blast_auc.ci_low:+.4f}, {blast_auc.ci_high:+.4f}]  p={blast_auc.p_value:.3f}\n"
+        f"    decision value  [red]{blast.mean:+,.0f}[/red] Rs  "
+        f"[{blast.ci_low:+,.0f}, {blast.ci_high:+,.0f}]  p={blast.p_value:.3f}\n"
+        "  Real discrimination, and probably real money -- given up because those six flags are\n"
+        "  the simulator's own labels, which no merchant can observe.\n"
     )
     console.print(
-        "  [bold]What would have to be true for it to pay:[/bold]\n"
-        "    defect/RTO correlation  0.058 (ours)  ->  AUC gain +0.007\n"
-        "                            0.104         ->  +0.020\n"
-        "                            0.144         ->  +0.036\n"
-        "  Our 0.058 comes from a penalty we invented and cannot source, so this\n"
-        "  cannot settle the real question -- only say what a merchant should measure.\n"
-        "  [dim]ADR-0007.[/dim]"
+        "  [dim]Reproduce: uv run netlift address. Every number above came from this run.[/dim]"
     )
 
 
@@ -720,12 +755,14 @@ def uplift(
         )
     console.print(table)
 
+    d = result.difference
     verdict = "PASSED" if result.gate_passed else "FAILED"
     colour = "green" if result.gate_passed else "red"
     console.print(
         f"\n  Pre-registered gate: [{colour}]{verdict}[/{colour}]  "
         f"({result.uplift_minus_propensity_per100:+.2f} per Rs 100, "
-        f"{result.sigma:.1f} sigma)\n"
+        f"95% CI [{d.ci_low:+.2f}, {d.ci_high:+.2f}], "
+        f"t({d.df})={d.t:.2f}, p={d.p_value:.4f})\n"
     )
 
     m = result.table.set_index("arm")["net_rupees"]
@@ -940,8 +977,10 @@ def score_addresses_cmd(
         "  our generator. It says the plumbing works. It says nothing about real Indian\n"
         "  addresses.\n\n"
         "  The question that matters is value, and it was answered by a gate set before the\n"
-        "  scorer was built: +0.0016 AUC, +Rs 508 +/- 1,931 of decision value. Address features\n"
-        "  are [bold]out of the risk model[/bold]. [dim]ADR-0007 · uv run netlift address[/dim]"
+        "  scorer was built -- which the scorer failed. Address features are [bold]out of the\n"
+        "  risk model[/bold]. The gate is a real run, not a quoted figure, so the numbers are\n"
+        "  deliberately not repeated here.\n"
+        "  [dim]ADR-0007, ADR-0010 · run it: uv run netlift address[/dim]"
     )
 
 

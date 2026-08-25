@@ -22,7 +22,7 @@ from netlift.llm.address import (
     heuristic_assess,
     score_addresses,
 )
-from netlift.models.risk import FEATURES
+from netlift.models.risk import ADDRESS_ORACLE_COLUMNS, FEATURES
 from netlift.scenario import build_scenario
 from netlift.sim.world import ADDRESS_DEFECTS, OBSERVED_COLUMNS
 
@@ -165,11 +165,41 @@ def test_address_text_is_never_a_model_feature() -> None:
 def test_address_features_are_not_in_the_risk_model() -> None:
     """Enforces ADR-0007 structurally.
 
-    The scorer failed a gate that was set before it was built: +0.0016 AUC, +Rs 508 (0.3 sigma)
-    of decision value. It stays in the product as explainability and out of the model. Adding
-    these features back requires superseding ADR-0007, not editing a tuple.
+    The scorer failed a gate set before it was built, so it stays in the product as explainability
+    and out of the model. Adding these features back requires superseding ADR-0007, not editing a
+    tuple.
+
+    **This test was vacuous until 2026-08-25 (ADR-0010).** It asserted only that `ADDRESS_FEATURES`
+    -- the scorer's derived `addr_*` columns -- were absent from `FEATURES`. Those names are not in
+    `OBSERVED_COLUMNS` and never could be, so the two sets were disjoint by construction and the
+    assertion could not fail. Meanwhile the columns ADR-0007 actually removed are the simulator's
+    `address_*` ground-truth flags, and all seven sat in `FEATURES` for twelve days while this test
+    passed. Two prefixes one character apart, guarding the wrong one.
     """
-    assert not (set(ADDRESS_FEATURES) & set(FEATURES))
+    assert not (set(ADDRESS_FEATURES) & set(FEATURES)), "scorer features leaked into the model"
+    # The assertion that matters: the simulator's own defect labels, which no merchant observes.
+    assert not (set(ADDRESS_ORACLE_COLUMNS) & set(FEATURES)), (
+        "ADR-0007 Decision 1 has been reverted -- oracle address columns are back in the model"
+    )
+    leaked = [c for c in FEATURES if c.startswith("address")]
+    assert not leaked, f"no address column may reach the risk model: {leaked}"
+
+
+def test_the_oracle_address_columns_exist_so_the_guard_is_not_vacuous() -> None:
+    """The non-vacuity check the original guard lacked.
+
+    A test that cannot fail is worse than no test, because it is cited as enforcement. This asserts
+    the columns being excluded genuinely exist and are genuinely available in the observed frame --
+    so `test_address_features_are_not_in_the_risk_model` is excluding something real.
+    """
+    assert ADDRESS_ORACLE_COLUMNS, "nothing to exclude means the guard proves nothing"
+    assert set(ADDRESS_ORACLE_COLUMNS) <= set(OBSERVED_COLUMNS), (
+        "the excluded columns must be ones the model could otherwise have used"
+    )
+    assert not (set(ADDRESS_FEATURES) & set(ADDRESS_ORACLE_COLUMNS)), (
+        "addr_* and address_* are different families; conflating them is what made the old test "
+        "vacuous"
+    )
 
 
 def test_defect_tags_match_the_simulator_taxonomy() -> None:

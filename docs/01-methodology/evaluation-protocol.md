@@ -97,18 +97,34 @@ predicted, and is retained in the demo for that reason.
 If EV decisioning does not beat a tuned bucket threshold on net rupees, the second defect is real
 but not worth fixing.
 
-**Result: not falsified at thin margins; falsified at fat ones.** Net rupees against shipping
-everything, five worlds, held-out orders, bucket threshold tuned on a validation split with
-"never block" in its search space:
+**Result: not falsified at any margin.** Net rupees against shipping everything, five worlds,
+held-out orders, bucket threshold tuned on a validation split with "never block" in its search
+space:
 
-| Margin | Tuned bucket | NetLift EV | After exploration | Oracle EV | EV − bucket | Verdict |
-|---:|---:|---:|---:|---:|---:|---|
-| 10% | −₹20,699 | +₹194,638 | +₹174,434 | +₹333,694 | +₹215,337 ± 50,831 | **EV wins (4.2σ)** |
-| 20% | −₹4,610 | +₹29,639 | +₹25,474 | +₹108,815 | +₹34,249 ± 7,992 | **EV wins (4.3σ)** |
-| 30% | −₹2,178 | +₹4,833 | +₹3,919 | +₹43,135 | +₹7,011 ± 5,966 | tie (1.2σ) |
+| Margin | Tuned bucket | NetLift EV | After exploration | Oracle EV | EV − bucket | 95% CI | Verdict |
+|---:|---:|---:|---:|---:|---:|---|---|
+| 10% | −₹6,255 | +₹186,307 | +₹167,665 | +₹333,694 | **+₹192,562** | [+175,615, +209,508] | **EV wins** (t(4)=31.55, p<0.0001) |
+| 20% | −₹118 | +₹24,581 | +₹21,568 | +₹108,815 | **+₹24,698** | [+18,679, +30,718] | **EV wins** (t(4)=11.39, p=0.0003) |
+| 30% | −₹196 | +₹4,999 | +₹4,687 | +₹43,135 | **+₹5,195** | [+1,717, +8,673] | **EV wins** (t(4)=4.15, p=0.014) |
 
-NetLift captures **58% / 27% / 11%** of the lift an oracle with perfect knowledge could get. The
+NetLift captures **56% / 23% / 12%** of the lift an oracle with perfect knowledge could get. The
 remainder is model quality, not the decision rule.
+
+> **Recomputed 2026-08-25, and the 30% verdict changed.** It previously read *tie (1.2σ)* — the
+> gate is now decided by a paired t-test ([ADR-0009](../02-architecture/adr/0009-paired-t-test-not-sigma.md))
+> and, more importantly, [ADR-0010](../02-architecture/adr/0010-executable-address-gate.md) removed
+> seven leaked oracle address columns that had been inflating between-world variance in both arms.
+>
+> The effect at 30% got **smaller** (₹7,011 → ₹5,195) while its interval got roughly **four times
+> tighter**, so a real difference the old measurement could not resolve became detectable. Because
+> a flipped verdict at n=5 is exactly the kind of claim that deserves scepticism, it was re-run at
+> **n=10 worlds: +₹5,738, CI [+3,126, +8,350], t(9)=4.97, p=0.0008, with none of the ten worlds
+> negative.**
+>
+> The honest reading is not "EV got better at fat margins". It is that ₹5k on a ₹43k oracle
+> ceiling is a *small* edge which the earlier, noisier measurement was right to refuse to call —
+> and which is now separable from zero. At a 30% margin almost nothing should be blocked, and that
+> remains the substantive point.
 
 **The honest reading is narrower than the top row suggests.** EV's advantage shrinks as margins
 rise, because at a fat margin almost nothing should be blocked and both policies converge on
@@ -139,15 +155,24 @@ Set in [lld/uplift.md](../02-architecture/lld/uplift.md) before the code. Metric
 
 | Arm | Contacted | RTOs prevented | Per ₹100 | Net ₹ |
 |---|---:|---:|---:|---:|
-| Propensity + IVR *(the market)* | 2,498 | 380 | 1.90 | ₹128,425 |
-| **Propensity + best channel** | 19,989 | 1,115 | **5.58** | ₹355,139 |
-| **NetLift uplift** | 14,023 | 875 | **4.38** | ₹282,459 |
-| Oracle uplift | 18,376 | 1,252 | 6.26 | ₹399,572 |
+| Propensity + IVR *(the market)* | 2,498 | 335 | 1.68 | ₹115,571 |
+| **Propensity + best channel** | 19,989 | 1,116 | **5.58** | ₹355,108 |
+| **NetLift uplift** | 13,940 | 872 | **4.36** | ₹278,492 |
+| Oracle uplift | 18,380 | 1,253 | 6.27 | ₹399,424 |
 
-**FAILED** by −1.20 per ₹100 (−11.3σ), consistently from ₹0.25 to ₹4.00 per order. The oracle beats
-the baseline by ₹44,433, so the structure is real and our model cannot reach it — the sleeping-dog
-segment is drawn independently of every observable and is unidentifiable by construction
+**FAILED** by −1.221 per ₹100, 95% CI [−1.373, −1.070], t(4) = −22.36, **p < 0.0001** — consistently
+from ₹0.25 to ₹4.00 per order. The oracle beats the baseline by ₹44,316, so the structure is real
+and our model cannot reach it: the sleeping-dog segment is drawn independently of every observable
+and is unidentifiable by construction
 ([ADR-0008](../02-architecture/adr/0008-uplift-fails-its-gate.md)).
+
+> **Recomputed 2026-08-25.** The gate metric is unchanged to every digit after
+> [ADR-0010](../02-architecture/adr/0010-executable-address-gate.md) removed seven leaked oracle
+> features from `RiskModel` — at a ₹1/order budget the WhatsApp arms contact essentially everyone,
+> so risk *ranking*, the only thing that model affects here, has nothing to do. Only the IVR
+> baseline moved (₹128,425 → ₹115,571), which strengthens the channel-switching finding from 2.8×
+> to **3.1×**. The statistic is now a paired t-test rather than the mislabelled "σ"
+> ([ADR-0009](../02-architecture/adr/0009-paired-t-test-not-sigma.md)).
 
 **The finding that needs no model:** switching IVR → WhatsApp at the same budget takes propensity
 targeting from ₹128,425 to ₹355,139. A 2.8× improvement from choosing a cheaper channel.

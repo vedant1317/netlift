@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from netlift.decide.economics import MerchantEconomics
+from netlift.eval.stats import PairedDifference, paired_difference_of
 from netlift.models.risk import RiskModel
 from netlift.scenario import build_scenario
 from netlift.uplift.assign import (
@@ -60,13 +61,21 @@ class UpliftComparison:
     table: pd.DataFrame
     uplift_minus_propensity_per100: float
     uplift_minus_propensity_net: float
-    sigma: float
+    difference: PairedDifference
+    """Paired across-world test on RTOs per Rs 100. See ADR-0009."""
+    net_difference: PairedDifference
+    """The same test on net rupees."""
     n_worlds: int
 
     @property
     def gate_passed(self) -> bool:
-        """Pre-registered: uplift must beat propensity targeting on RTOs per Rs 100."""
-        return self.sigma > 2.0
+        """Pre-registered: uplift must beat propensity targeting on RTOs per Rs 100.
+
+        Beating means a significant difference *in uplift's favour* -- a significant loss is
+        not a pass, which the old `sigma > 2.0` would also have got right only by accident of
+        sign.
+        """
+        return self.difference.significant and self.difference.favours_a
 
     @property
     def oracle_beats_propensity(self) -> bool:
@@ -128,15 +137,17 @@ def compare_uplift(
     diff = np.array([r["netlift_uplift"]["per_100"] for r in rows]) - np.array(
         [r["propensity_best_channel"]["per_100"] for r in rows]
     )
-    sd = float(np.std(diff))
+    difference = paired_difference_of(diff)
     net_diff = np.array([r["netlift_uplift"]["net_rupees"] for r in rows]) - np.array(
         [r["propensity_best_channel"]["net_rupees"] for r in rows]
     )
+    net_difference = paired_difference_of(net_diff)
     return UpliftComparison(
         budget_per_order=budget_per_order,
         table=table,
-        uplift_minus_propensity_per100=float(np.mean(diff)),
-        uplift_minus_propensity_net=float(np.mean(net_diff)),
-        sigma=float(np.mean(diff) / sd) if sd > 0 else float("inf"),
+        uplift_minus_propensity_per100=difference.mean,
+        uplift_minus_propensity_net=net_difference.mean,
+        difference=difference,
+        net_difference=net_difference,
         n_worlds=len(seeds),
     )

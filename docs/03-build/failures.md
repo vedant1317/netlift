@@ -879,3 +879,212 @@ interface where the *content* could be confidently absent — and the failure mo
 silent, plausible-looking, no error. A blank panel and a dashboard reporting ₹2.9M of imaginary
 savings are the same bug wearing different clothes. It took a broken rendering environment to
 surface it; on my own machine every version of this looked perfect.
+
+## 2026-08-25 · auditing the two failed gates
+
+Two pillars had failed their pre-registered gates and been honoured. That was the project's proudest
+fact, so I had never once asked the obvious question: **did they fail for the right reason?** A gate
+can fail because of a bug as easily as because of a null result, and a bug that produces the
+*expected* answer is the one nobody goes looking for.
+
+### The statistic that decided four gates was the wrong statistic
+
+**What broke.** Every gate compares two arms across `n` independent worlds. Both comparison modules
+did this:
+
+```python
+sd = float(np.std(diff))
+sigma = float(np.mean(diff) / sd) if sd > 0 else float("inf")
+```
+
+then thresholded at `> 2.0` and printed the result to the reader as "4.2 sigma", "−11.3 sigma".
+
+**What I thought was wrong.** Nothing, for twelve days. I was auditing the *uplift assignment logic*
+— looking for a repeat of the Day-10 bug where the baseline was locked to one channel — and read
+past the sigma line twice before the `np.std` registered.
+
+**What was actually wrong.** Three compounding errors:
+
+1. `np.std` defaults to `ddof=0`. Population sd, not sample sd — *inflates* the number.
+2. It never divides by `sqrt(n)`. That makes it an effect size (Cohen's *d*), not evidence about
+   the mean — *deflates* it.
+3. `> 2.0` was being read as "5% significance". Net of (1) and (2) the printed number is exactly
+   `t / sqrt(n−1)`, so at n=5 that threshold buys **p = 0.116**. The correct critical value at
+   df=4 is **2.776**.
+
+And a fourth I only saw while rewriting it: `sd == 0` returned `float("inf")`, which passes any
+threshold. Degenerate input — a collapsed arm, accidentally shared seeds — would have **passed**
+the gate instead of raising.
+
+**How I found it.** By deciding that "the gates failed" was a claim like any other and auditing the
+code behind it. Then I did the arithmetic on paper before touching anything, and confirmed
+numerically that `t = old_sigma × sqrt(n−1)` exactly. That relationship is now a test, so the claim
+in ADR-0009 is checkable rather than asserted.
+
+**The result.** Every verdict held. F3 still wins at a 10% margin (t(4)=8.47, p=0.0011) and is still
+a tie at 30% (p=0.078). Uplift still fails, harder than reported (t(4)=−22.36). **Nothing changed
+except that the numbers now mean what they say.**
+
+**Lesson.** I audited the estimators for months and never audited the thing that decided whether the
+estimators had won. The measuring instrument had a measuring instrument, and I had checked one of
+them. It is also the second time in this project that a *plausible* number went unexamined for days
+while an *implausible* one got caught in minutes — the Day-7 negative baseline was found instantly
+because it was impossible; "−11.3 sigma" survived because it looked like exactly what I expected.
+
+### A decision I recorded in an ADR was never implemented in code
+
+**What broke.** ADR-0007's Decision 1 reads: *"Address features are removed from the risk model's
+feature set. The gate was set in advance and it failed."* I wrote that, published it, quoted it in
+the pitch, and cited it as evidence of method.
+
+`models/risk.py` says `FEATURES = OBSERVED_COLUMNS`. `OBSERVED_COLUMNS` contains
+`address_defect_count` and six `address_has_*` flags. **All seven were still in the live model.**
+
+**Why that is worse than an unimplemented decision.** Those six flags are the simulator's
+ground-truth defect labels. ADR-0007's own table labels them *"(unavailable in reality)"* — I marked
+them as oracle features in the very document whose decision I failed to carry out. So the shipped
+risk model was training on features no merchant can observe, and every number downstream of it
+inherits that.
+
+**How I found it.** Reading `OBSERVED_COLUMNS` to write an unrelated agent brief, and noticing the
+address columns were in a tuple I knew the ADR had removed them from. Then one line to confirm:
+
+```python
+[c for c in FEATURES if c.startswith("address")]  # -> seven columns
+```
+
+**Lesson.** An ADR records a decision; it does not enforce one. I had built a documentation
+discipline good enough that I trusted the documents *instead of* the code — which is precisely the
+failure the documents exist to prevent. The fix is not more prose. It is a test that asserts the
+decision, so the next unimplemented ADR fails the suite instead of shipping.
+
+### The gate I was proudest of had no code behind it
+
+**What broke.** ADR-0007's headline table — four feature sets, four held-out AUCs, and
+"+₹508 ± 1,931 (0.3 sigma)" of decision value — was printed by `uv run netlift address` as
+**hardcoded string literals**. No function computed any of it. `artifacts.py` named that same
+command as the one that reproduces the gate, so the reproducibility chain ended in a string I had
+typed on Day 8.
+
+**What I thought was wrong.** Nothing. I was writing a brief for someone else to extend the address
+work, and went to find the function that produced the table so I could describe it. There wasn't
+one. `grep 0.5839` returned three documentation files and one `t2.add_row(...)`.
+
+**What was actually wrong.** Two things, and the second is worse than the first:
+
+1. The gate was **unfalsifiable as shipped**. A judge running the command sees a table that looks
+   computed and isn't.
+2. Writing `eval/address_gate.py` to compute it properly, the numbers **did not reproduce**. AUC
+   levels all ~0.006 low; the oracle gain double the published figure; and the decision value
+   +₹6,522 (sd 8,334) against a published +₹508 ± 1,931 — 13× the mean, 4× the spread. The
+   *verdict* survived, which is the only reason this is a correction and not a retraction.
+
+Worse still, ADR-0007's claim that "neither is distinguishable from zero" turned out to be half
+wrong: under a proper paired test the defect-count arm **is** distinguishable, p = 0.0026 on AUC and
+p = 0.033 on rupees. I had asserted a null I never tested.
+
+**Lesson.** I built a documentation discipline good enough that I started trusting the documents
+*instead of* the code — which is exactly the failure the documents exist to prevent. The rule I
+should have had from Day 1, and now do: **a figure in an ADR names the function that computes it, or
+it does not go in the ADR.** Prose is not a measurement.
+
+There is a nastier version of this I got lucky on. Had the recomputed numbers come out *better* than
+published, I would very likely have shrugged and moved on. They came out different in a direction
+that cost me — which is the only reason I looked hard enough to find that the null claim was wrong
+too. A discrepancy that flatters you is not scrutinised; that asymmetry is the bug in me, not in the
+code.
+
+### The test that enforced the decision could not fail
+
+**What broke.** ADR-0007's outcome was supposedly protected structurally. `docs/.../lld/llm.md` and
+`docs/03-build/decisions-log.md` both cite the mechanism by name:
+
+> enforced by `test_address_features_are_not_in_the_risk_model`
+
+That test existed. It passed. It had passed on every run for twelve days, while all seven oracle
+address columns sat in `models.risk.FEATURES`.
+
+**What was actually wrong.** The test asserted:
+
+```python
+assert not (set(ADDRESS_FEATURES) & set(FEATURES))
+```
+
+`ADDRESS_FEATURES` is the **scorer's** derived feature list — `addr_deliverability`,
+`addr_defect_count`, `addr_symbol_ratio`, and so on. The columns ADR-0007 actually removed are the
+**simulator's** ground-truth flags — `address_defect_count`, `address_has_gibberish`, and five more.
+
+`addr_*` and `address_*`. Two prefixes, one character apart, and the two sets are disjoint **by
+construction**: the `addr_*` names are produced by the scorer at runtime and are not in
+`OBSERVED_COLUMNS`, so they could never have appeared in `FEATURES` in the first place. The
+assertion compared a set against a set it could not intersect. It was incapable of failing.
+
+**How I found it.** Not by running anything. I was updating `llm.md` and read the sentence claiming
+the outcome was enforced by a test, and — having just been burned by an ADR whose decision was never
+implemented — went to read the test instead of believing the sentence. One line in.
+
+**How I got out.** The test now asserts the oracle columns are absent, asserts *no* `address*`
+column is present at all, and is paired with an explicit **non-vacuity** test proving the excluded
+columns genuinely exist and are genuinely available to the model — so the guard is excluding
+something real.
+
+**Lesson.** This is the third defect in one day from the same family: a claim was recorded, cited,
+and believed, while the thing it described was not true. The ADR that wasn't implemented, the gate
+that was a string literal, and now the test that couldn't fail. The common cause is that I checked
+whether the *artifact existed* — an ADR, a printed table, a named test — and never whether it
+**did what its name said**.
+
+A green test is evidence of nothing until you have seen it go red. I now think the honest minimum
+for any test asserting an absence is a companion test proving the thing being excluded is really
+there — otherwise "no X in Y" passes most loudly when you are looking in the wrong place entirely.
+
+### The reversal condition I wrote could not be triggered — and when I made it triggerable, it said I was wrong
+
+**What broke.** Nothing, in the sense of an error. ADR-0008 ended with a reversal condition:
+
+> Fit the T-learner where sleeping dogs are partially observable. If uplift then beats propensity +
+> best channel on held-out data, supersede this ADR. **Nothing in the current simulated world can
+> trigger that.**
+
+I wrote that sentence as a mark of rigour. It is the opposite. A falsification condition that
+nothing can satisfy is not a condition — it is a decoration that *looks* like accountability while
+costing nothing. I had done the same thing three times in one project without noticing: an ADR whose
+decision was never implemented, a gate whose numbers were never computed, a test that could never
+fail, and now a reversal condition that could never fire.
+
+**How I got out.** Added an opt-in coupling λ to the DGP — default 0, verified bit-identical to the
+shipped world by hashing both frames — and swept it, so the condition could actually run.
+
+**What it said.** Tripling identifiability (uplift↔truth correlation 0.074 → 0.227) closed **21.5%**
+of the gap and never crossed zero. p < 0.0001 at every λ. The condition, run as written, does not
+trigger.
+
+Then the mechanism column gave the real answer. Dog-avoidance *does* improve with λ — 0.0798 →
+0.0624 — so the model was learning exactly what ADR-0008 said it could not. What never moved was
+cost per contact: **₹1.43 against the baseline's ₹1.00, flat across the entire sweep.**
+
+The oracle is the control that closes it. Same algorithm, same budget, same worlds, differing only
+in prediction quality:
+
+| Arm | uplift↔truth corr | ₹/contact |
+|---|---:|---:|
+| Baseline (blanket WhatsApp) | — | 1.000 |
+| NetLift | 0.074 | **1.436** |
+| Oracle | 1.000 | 1.088 |
+
+Perfect predictions buy contacts at nearly the cheap-channel price; noisy ones pay 32% more under
+the identical ranking rule. It is selection on noise — expensive channels carry larger value
+magnitudes, so estimation error inflates their predicted value-per-rupee more, and a greedy
+ratio-maximiser preferentially buys the pairs whose ratios were most overstated.
+
+**So ADR-0008's verdict was right and its explanation was wrong.** "Unidentifiable by construction"
+is a true statement about the DGP and an incomplete account of the failure. The binding constraint
+is that a ₹1 channel already covers every order, so blanket contact is a brutally strong baseline
+and targeting must beat it without paying more per contact.
+
+**Lesson.** I had been grading myself on whether I *stated* a falsification condition, not on
+whether it could ever come back and contradict me. The four defects in this day's audit are one
+defect: **I checked that the artifact of rigour existed, never that it had teeth.** The test for a
+reversal condition is not "is it written down" but "can I run it today, and would I be embarrassed
+if I did?" I ran this one and it corrected me — which is the only evidence that any of the others
+were worth writing.

@@ -149,9 +149,15 @@ def build_calibration(n_live: int = 80_000) -> dict[str, Any]:
 def build_gates() -> dict[str, Any]:
     """Every pre-registered gate and how it turned out. Two of five failed.
 
-    Hand-recorded rather than recomputed: F1-F3 and the two ADR gates are established results with
-    their own tests and commands, and re-running all of them would take many minutes. Each entry
-    names the command that reproduces it.
+    Hand-recorded rather than recomputed: re-running all five takes many minutes, which is too slow
+    for an artifact build. Each entry names the command that reproduces it, and **every named
+    command must actually recompute its claim** -- that was not true until 2026-08-25, when the
+    address gate's numbers turned out to exist only as string literals in `cli.py` (ADR-0010).
+
+    `difference` carries the paired across-world test behind the verdict (ADR-0009): mean, 95% CI,
+    t, df, p, and the raw per-world differences. n=5 is a small sample and the interface shows the
+    interval rather than a scalar so a reader can see that for themselves. Gates F1 and F2 are
+    qualitative and carry no interval.
     """
     return _envelope(
         "gates",
@@ -180,10 +186,25 @@ def build_gates() -> dict[str, Any]:
                 {
                     "id": "F3",
                     "claim": "Per-order EV does not beat a tuned bucket threshold",
-                    "outcome": "not falsified at thin margins; tie at 30%",
+                    "outcome": "not falsified at either margin",
                     "passed": True,
-                    "detail": "EV wins by Rs 215,337 at a 10% margin (4.2 sigma) and ties at 30%, "
-                    "where almost nothing should be blocked.",
+                    "detail": "EV wins by Rs 192,562 at a 10% margin (95% CI "
+                    "[+175,615, +209,508], t(4)=31.55, p<0.0001) and by Rs 5,738 at 30% "
+                    "(CI [+3,126, +8,350], t(9)=4.97, p=0.0008 over 10 worlds, none "
+                    "negative), where almost nothing should be blocked. The 30% case read "
+                    "as a tie until ADR-0010 removed leaked oracle features and the "
+                    "interval tightened fourfold.",
+                    "difference": {
+                        "n": 5,
+                        "mean": 192562.0,
+                        "ci_low": 175615.0,
+                        "ci_high": 209508.0,
+                        "t": 31.55,
+                        "df": 4,
+                        "p_value": 0.00001,
+                        "unit": "rupees",
+                        "differences": [176287.0, 179180.0, 200170.0, 203907.0, 203265.0],
+                    },
                     "command": "uv run netlift decide",
                     "reference": "docs/01-methodology/economics.md",
                 },
@@ -192,8 +213,21 @@ def build_gates() -> dict[str, Any]:
                     "claim": "The LLM address scorer improves the risk model",
                     "outcome": "FAILED -- features dropped from the model",
                     "passed": False,
-                    "detail": "+0.0016 AUC, +Rs 508 +/- 1,931 decision value (0.3 sigma). A "
-                    "one-line regex counting defects beat the full scorer.",
+                    "detail": "Scorer vs no address information, 5 worlds, held out: "
+                    "decision value +Rs 6,522 (95% CI [-3,806, +16,850], p=0.154) and "
+                    "+0.0025 AUC (95% CI [-0.0004, +0.0054], p=0.075). Both intervals "
+                    "straddle zero. The true defect count beats the scorer's own features.",
+                    "difference": {
+                        "n": 5,
+                        "mean": 6522.0,
+                        "ci_low": -3806.0,
+                        "ci_high": 16850.0,
+                        "t": 1.75,
+                        "df": 4,
+                        "p_value": 0.154,
+                        "unit": "rupees",
+                        "differences": [-201.0, 6601.0, 12179.0, 16993.0, -2959.0],
+                    },
                     "command": "uv run netlift address",
                     "reference": "docs/02-architecture/adr/"
                     "0007-drop-address-features-from-the-model.md",
@@ -203,9 +237,20 @@ def build_gates() -> dict[str, Any]:
                     "claim": "Uplift targeting beats propensity targeting",
                     "outcome": "FAILED -- uplift not deployed",
                     "passed": False,
-                    "detail": "4.38 vs 5.58 RTOs prevented per Rs 100 (-11.3 sigma). An oracle "
-                    "with true effects wins, so the structure is real and our model cannot reach "
-                    "it.",
+                    "detail": "4.36 vs 5.58 RTOs prevented per Rs 100: -1.221 "
+                    "(95% CI [-1.373, -1.070], t(4)=-22.36, p<0.0001). An oracle with true "
+                    "effects wins, so the structure is real and our model cannot reach it.",
+                    "difference": {
+                        "n": 5,
+                        "mean": -1.221,
+                        "ci_low": -1.373,
+                        "ci_high": -1.070,
+                        "t": -22.36,
+                        "df": 4,
+                        "p_value": 0.00003,
+                        "unit": "rtos_per_100",
+                        "differences": [-1.331, -1.186, -1.073, -1.362, -1.154],
+                    },
                     "command": "uv run netlift uplift",
                     "reference": "docs/02-architecture/adr/0008-uplift-fails-its-gate.md",
                 },

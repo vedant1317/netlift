@@ -165,6 +165,17 @@ class WorldConfig:
     delta_sleeping_dog: float = 0.80   # contact INCREASES refusal for this segment
     sleeping_dog_rate: float = 0.08
 
+    #: COUNTERFACTUAL SWEEP KNOB -- the shipped world is 0.0 and stays 0.0.
+    #:
+    #: At 0.0, sleeping-dog membership is `Bernoulli(sleeping_dog_rate)` drawn independently of
+    #: every observable, which is the assumption ADR-0008 rests on and refuses to retune. Above
+    #: 0.0 the segment correlates with observables (see `sleeping_dog_propensity`), tracing a
+    #: family of ALTERNATIVE worlds for the sensitivity analysis in
+    #: `netlift.eval.uplift_boundary`. Units are logits per standard deviation of the observable
+    #: signal. Raising this does not overturn ADR-0008; it measures how far from today's world a
+    #: merchant would have to be before uplift targeting pays.
+    sleeping_dog_observability: float = 0.0
+
     # --- persuadability weights (ASSUMPTION) ---
     w_defect: float = 0.30
     w_bell: float = 0.35
@@ -249,6 +260,116 @@ class WorldConfig:
         return replace(self, beta0=beta0, city_sigma=city_sigma)
 
 
+#: Observable signal that sleeping-dog membership loads on when
+#: `WorldConfig.sleeping_dog_observability > 0`. UNUSED in the shipped world (which sets that to
+#: 0.0); these weights only shape the *alternative* worlds swept by `eval/uplift_boundary.py`.
+#:
+#: The story, stated so it can be argued with: a sleeping dog is someone who has half-forgotten
+#: they ordered and whom a confirmation call reminds to refuse. That is an impulse-purchase
+#: profile -- new customer, no COD history to speak of, an above-median ticket, in a category
+#: bought on impulse and regretted (apparel, beauty) rather than researched (electronics).
+SLEEPING_DOG_SIGNAL_WEIGHTS: dict[str, float] = {
+    "is_new_customer": 0.90,
+    "log1p_prior_cod_orders": -0.70,
+    "log_order_value": 0.50,
+}
+SLEEPING_DOG_CATEGORY_SIGNAL: dict[str, float] = {
+    "apparel": 0.50,
+    "electronics": -0.60,
+    "beauty": 0.20,
+    "home": -0.30,
+    "accessories": 0.20,
+}
+
+
+def sleeping_dog_signal(
+    cfg: WorldConfig,
+    is_new: np.ndarray,
+    category: np.ndarray,
+    prior_cod: np.ndarray,
+    value: np.ndarray,
+) -> np.ndarray:
+    """The standardised observable index sleeping-dog membership loads on at lambda > 0.
+
+    Standardised *within the draw* so that `sleeping_dog_observability` means the same thing --
+    logits per standard deviation of signal -- regardless of the population drawn.
+    """
+    cat_signal = np.array([SLEEPING_DOG_CATEGORY_SIGNAL[c] for c in category], dtype=float)
+    w = SLEEPING_DOG_SIGNAL_WEIGHTS
+    raw = (
+        w["is_new_customer"] * is_new.astype(float)
+        + cat_signal
+        + w["log1p_prior_cod_orders"] * np.log1p(prior_cod.astype(float))
+        + w["log_order_value"] * np.log(value / cfg.value_median)
+    )
+    sd = float(raw.std())
+    if sd == 0.0:
+        return np.zeros_like(raw)
+    return (raw - raw.mean()) / sd
+
+
+def _solve_dog_intercept(signal: np.ndarray, lam: float, rate: float) -> float:
+    """Intercept `a` with `mean(sigmoid(a + lam * signal)) == rate`. Monotone, so bisection.
+
+    Solving rather than fixing the intercept is the whole point: it holds the MARGINAL sleeping-dog
+    rate at `sleeping_dog_rate` while `lam` moves only how *predictable* membership is. Letting the
+    marginal drift would change two things at once and make the sweep uninterpretable.
+    """
+    lo, hi = -40.0, 40.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if float(np.mean(sigmoid(mid + lam * signal))) < rate:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def sleeping_dog_propensity(
+    cfg: WorldConfig,
+    is_new: np.ndarray,
+    category: np.ndarray,
+    prior_cod: np.ndarray,
+    value: np.ndarray,
+) -> np.ndarray:
+    """Per-order p(sleeping dog). Constant `sleeping_dog_rate` in the shipped world.
+
+    At `sleeping_dog_observability == 0.0` this is exactly `sleeping_dog_rate` for every order --
+    returned as a literal constant, not as `sigmoid(logit(rate))`, so the shipped draw stays
+    bit-identical rather than merely close.
+    """
+    lam = float(cfg.sleeping_dog_observability)
+    if lam < 0.0:
+        raise ValueError(f"sleeping_dog_observability must be >= 0, got {lam}")
+    n = len(is_new)
+    if lam == 0.0:
+        return np.full(n, cfg.sleeping_dog_rate)
+    signal = sleeping_dog_signal(cfg, is_new, category, prior_cod, value)
+    a = _solve_dog_intercept(signal, lam, cfg.sleeping_dog_rate)
+    return sigmoid(a + lam * signal)
+
+
+def _draw_sleeping_dogs(
+    rng: np.random.Generator,
+    cfg: WorldConfig,
+    is_new: np.ndarray,
+    category: np.ndarray,
+    prior_cod: np.ndarray,
+    value: np.ndarray,
+) -> np.ndarray:
+    """Draw the segment, consuming exactly one `rng.random(n)` at every lambda.
+
+    The uniform is drawn FIRST and unconditionally, so the generator's stream position after this
+    call does not depend on `sleeping_dog_observability`. At lambda = 0 the comparison is the
+    original `rng.random(n) < cfg.sleeping_dog_rate`, character for character in effect, so every
+    downstream column of the shipped world is unchanged.
+    """
+    u = rng.random(len(is_new))
+    if float(cfg.sleeping_dog_observability) == 0.0:
+        return u < cfg.sleeping_dog_rate
+    return u < sleeping_dog_propensity(cfg, is_new, category, prior_cod, value)
+
+
 def draw_population(n: int, cfg: WorldConfig, rng: np.random.Generator) -> dict[str, np.ndarray]:
     """Draw latents and observables, plus the linear predictor WITHOUT beta0 or the city term.
 
@@ -328,7 +449,7 @@ def draw_population(n: int, cfg: WorldConfig, rng: np.random.Generator) -> dict[
         "order_value": value,
         "category": category,
         "persuadability": persuadability,
-        "is_sleeping_dog": rng.random(n) < cfg.sleeping_dog_rate,
+        "is_sleeping_dog": _draw_sleeping_dogs(rng, cfg, is_new, category, prior_cod, value),
         "eta_core": eta_core,
         "u_outcome": rng.random(n),
         "u_convert": rng.random(n),

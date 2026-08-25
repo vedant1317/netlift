@@ -357,3 +357,41 @@ Real forks in the road go in [`../02-architecture/adr/`](../02-architecture/adr/
 - **Fixed the off-centre layout.** The sidebar previously sat inside a `max-w-7xl` wrapper, pushing
   content left of true centre. Now a full-bleed shell with a fixed rail and the content column
   centred in the remaining space.
+
+## 2026-08-25 — auditing the two failed gates
+
+Context: the project's most-quoted evidence of method is "two pre-registered gates failed and I
+honoured them." I had never audited *whether they failed for the right reason*. A gate can fail
+because of a bug as easily as because of a null result — and a bug producing the expected answer is
+the one nobody goes looking for. Four defects came out of that audit, three of them in the same
+family.
+
+- **One statistic, in one place** ([ADR-0009](../02-architecture/adr/0009-paired-t-test-not-sigma.md)).
+  `eval/stats.py` now owns the paired t-test every gate is decided by. It knows nothing about
+  rupees or orders — it takes per-world differences and returns a test. Four gates previously used
+  `mean/np.std(diff)` thresholded at 2.0 as if it were significance.
+- **Retired the name `sigma`** rather than fixing its formula. The formula was wrong three
+  different ways, but the *name* is what let an effect size be read as a p-value for twelve days.
+  Fixing the arithmetic and keeping the label would have preserved the actual defect.
+- **Degenerate input raises instead of returning `inf`.** Zero variance across worlds used to pass
+  any threshold. It now names the likely cause (non-independent seeds), because "every world agreed
+  exactly" is a seeding bug ~100% of the time and overwhelming evidence ~0% of it.
+- **A gate passes only when significant AND favourable.** The old check would have passed a
+  significant *loss*, and was correct only by accident of sign on the results we happened to get.
+- **Gates report intervals, not scalars** — in the CLI, the artifacts, and the dashboard. n=5 is a
+  small sample and a point estimate hides that. F3 at a 30% margin is the case that makes the
+  argument: "tie" under both statistics, but only `[−1,271, +15,290]` shows it is *underpowered*
+  rather than *equal*.
+- **Made the address gate executable** ([ADR-0010](../02-architecture/adr/0010-executable-address-gate.md))
+  rather than correcting the literals in `cli.py`. Numbers that cannot be regenerated do not belong
+  in the pitch, and the correction would have had the same defect as the original.
+- **Kept ADR-0007 and ADR-0008 exactly as written.** Both now have numbers that do not reproduce
+  and, in ADR-0007's case, a claim that is wrong. ADRs are not edited after acceptance; the
+  correction lives in ADR-0010. A corrected trail is more honest than a tidy one.
+- **Did not retune a single DGP parameter.** Both nulls remain conditional on assumptions I chose
+  and cannot source. The response is ADR-0008's reversal condition made *executable* as a
+  sensitivity sweep over explicitly-labelled alternative worlds — not a nudge to the shipped one.
+- **Every absence-assertion now needs a non-vacuity companion.**
+  `test_address_features_are_not_in_the_risk_model` passed for twelve days while asserting the
+  disjointness of two sets that were disjoint by construction — `addr_*` versus `address_*`. A
+  green test is evidence of nothing until you have seen it go red.

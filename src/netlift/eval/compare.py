@@ -19,6 +19,7 @@ from netlift.decide.economics import MerchantEconomics
 from netlift.decide.policy import EVPolicy, OracleEVPolicy, ShipAll
 from netlift.decide.tuning import tune_bucket_threshold
 from netlift.eval.ledger import oracle_ledger
+from netlift.eval.stats import PairedDifference, paired_difference_of
 from netlift.models.risk import RiskModel
 from netlift.scenario import build_scenario
 from netlift.sim.policies import log_decisions
@@ -32,7 +33,8 @@ class ComparisonResult:
     table: pd.DataFrame  # one row per arm: mean, sd of net rupees vs shipping everything
     ev_minus_bucket: float
     ev_minus_bucket_sd: float
-    sigma: float
+    difference: PairedDifference
+    """Paired across-world test of EV minus bucket. See ADR-0009."""
     ev_block_rate: float
     bucket_block_rate: float
     bucket_switched_off: int
@@ -40,7 +42,12 @@ class ComparisonResult:
 
     @property
     def verdict(self) -> str:
-        return "EV wins" if self.sigma > 2.0 else "tie"
+        return self.difference.verdict("EV", "bucket")
+
+    @property
+    def gate_passed(self) -> bool:
+        """F3: EV must beat the tuned bucket, not merely differ from it."""
+        return self.difference.significant and self.difference.favours_a
 
     @property
     def oracle_share(self) -> float:
@@ -112,13 +119,13 @@ def compare_policies(
         ]
     )
     diff = np.array([r["netlift_ev"] for r in rows]) - np.array([r["bucket"] for r in rows])
-    sd = float(np.std(diff))
+    difference = paired_difference_of(diff)
     return ComparisonResult(
         margin_rate=margin_rate,
         table=table,
-        ev_minus_bucket=float(np.mean(diff)),
-        ev_minus_bucket_sd=sd,
-        sigma=float(np.mean(diff) / sd) if sd > 0 else float("inf"),
+        ev_minus_bucket=difference.mean,
+        ev_minus_bucket_sd=difference.sd,
+        difference=difference,
         ev_block_rate=float(np.mean([r["_ev_block_rate"] for r in rows])),
         bucket_block_rate=float(np.mean([r["_bucket_block_rate"] for r in rows])),
         bucket_switched_off=int(sum(r["_bucket_off"] for r in rows)),

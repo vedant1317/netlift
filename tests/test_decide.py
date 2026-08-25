@@ -91,10 +91,39 @@ def test_justification_is_denominated_in_rupees(scn, model) -> None:
 
 
 def test_f3_ev_beats_a_tuned_bucket_threshold(f3_low) -> None:
-    """Falsification F3, at a margin where blocking genuinely earns money."""
-    assert f3_low.sigma > 2.0, f"EV no longer beats the bucket bar: {f3_low.ev_minus_bucket:,.0f}"
-    assert f3_low.ev_minus_bucket > 0
+    """Falsification F3, at a margin where blocking genuinely earns money.
+
+    **This fixture has n=2 worlds, so it deliberately does NOT assert the gate.** A paired t-test
+    at df=1 has a critical value of 12.71; significance is unreachable by construction, and
+    demanding it here would be asserting something the sample cannot deliver. The real gate runs
+    at n=5 in `test_f3_gate_passes_at_full_strength`.
+
+    That gap is worth naming: the old assertion was `sigma > 2.0`, which passed comfortably at
+    t(1)=3.92 -- because at n=2 that expression *equals* t, and 2.0 there corresponds to p=0.295.
+    Replacing it with a statistic that means something immediately exposed a fixture too small to
+    support the claim it was making (ADR-0009).
+
+    What this fast test guards is direction and magnitude: a regression that broke the EV policy
+    would flip the sign or collapse the gap in both worlds.
+    """
+    assert f3_low.ev_minus_bucket > 0, f"EV no longer ahead: {f3_low.difference.summary()}"
+    assert all(d > 0 for d in f3_low.difference.differences), (
+        f"EV lost in at least one world: {f3_low.difference.differences}"
+    )
     assert f3_low.table.set_index("arm").loc["netlift_ev", "mean"] > 0
+
+
+@pytest.mark.slow
+def test_f3_gate_passes_at_full_strength() -> None:
+    """The actual F3 gate, at the n it was pre-registered and measured at.
+
+    SLOW because a significance claim needs enough worlds to make one. At the five seeds every
+    other gate uses, EV beats the tuned bucket by ~Rs 193k with the interval clear of zero.
+    """
+    r = compare_policies(margin_rate=0.10)
+    assert r.gate_passed, f"F3 no longer passes: {r.difference.summary()}"
+    assert r.difference.ci_low > 0, "the interval must exclude zero, not merely straddle it"
+    assert r.difference.n >= 5, "a gate verdict needs the full set of worlds"
 
 
 @pytest.mark.slow

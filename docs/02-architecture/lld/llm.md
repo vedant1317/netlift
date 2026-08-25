@@ -90,14 +90,26 @@ text, not labelled flags:
 
 | Feature set | Held-out AUC | vs baseline |
 |---|---:|---:|
-| No address information | 0.5839 | — |
-| + defect count only (one regex) | 0.5884 | +0.0045 |
-| **+ scorer features from text** | **0.5855** | **+0.0016** |
+| No address information | 0.5778 | — |
+| + true defect count *(a regex only approximates it)* | 0.5828 | +0.0050 |
+| **+ scorer features from text** | **0.5803** | **+0.0025** |
+| + true defect flags *(oracle, unavailable in reality)* | 0.5824 | +0.0046 |
 
-Decision value, five worlds: **+₹508 ± 1,931 (0.3σ)**. Noise.
+Decision value, five worlds, held out: **+₹6,522, 95% CI [−3,806, +16,850], t(4)=1.75, p=0.154**.
+Held-out AUC: **+0.0025, 95% CI [−0.0004, +0.0054], p=0.075**. Both intervals straddle zero.
+
+> **Corrected 2026-08-25 ([ADR-0010](../adr/0010-executable-address-gate.md)).** The figures above
+> replace ADR-0007's published table, which was **never computed by any code** — `cli.py` printed
+> it as string literals. `uv run netlift address` now runs
+> [`eval/address_gate.py`](../../../src/netlift/eval/address_gate.py) for real. The verdict is
+> unchanged; the numbers are not. ADR-0007's claim that *neither* arm was distinguishable from zero
+> was also wrong: the defect-count arm is (p=0.0026 on AUC, p=0.033 on rupees).
 
 **Outcome:** address features are out of `models.risk.FEATURES`, enforced by
-`test_address_features_are_not_in_the_risk_model`. The scorer stays in the product as
+`test_address_features_are_not_in_the_risk_model` — which was itself **vacuous until 2026-08-25**:
+it guarded the scorer's `addr_*` columns, which were never in `FEATURES` and could not be, while
+the simulator's seven `address_*` ground-truth columns sat in the model for twelve days. The test
+now asserts the columns that matter and carries a non-vacuity check. The scorer stays in the product as
 explainability. Full reasoning and the sensitivity table:
 [ADR-0007](../adr/0007-drop-address-features-from-the-model.md).
 

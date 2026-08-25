@@ -13,11 +13,58 @@ oracle path, into the ground truth that off-policy estimators are scored against
 | `naive.py` | decision log | Reproduces the incumbent dashboard metric, in two readings |
 | `ledger.py` | log **+ potential outcomes** | **ORACLE.** Exact four-number ledger; sensitivity analyses |
 | `estimators.py` | decision log **only** | DM / IPS / SNIPS / DR + bootstrap intervals |
+| `stats.py` | per-world differences | **The paired test every gate is decided by.** No I/O, no domain knowledge |
+| `compare.py` | scenarios | F3: per-order EV vs a tuned bucket threshold |
+| `uplift_compare.py` | scenarios **+ true effects** | **ORACLE.** The ADR-0008 gate |
+| `address_gate.py` | scenarios **+ true defect flags** | **ORACLE.** The ADR-0007/0010 gate |
+| `uplift_boundary.py` | alternative worlds | Sensitivity sweep behind ADR-0008's reversal condition |
 
 **The distinction between rows two and three is the whole design.** `ledger.py` may read
 counterfactuals because it is the answer key. `estimators.py` may not, because it is the thing
 being tested. Production has no counterfactuals at all — that is the problem the project exists to
 address.
+
+## `stats.py` — one statistic, used by every gate
+
+Every gate here compares two arms across `n` independent worlds and asks whether the per-world
+difference is distinguishable from zero. World seed is the pairing, so the statistic is a **paired
+t-test**, and there is exactly one implementation of it.
+
+```python
+paired_difference(a, b, *, alpha=0.05) -> PairedDifference   # a - b, per world
+paired_difference_of(diff, *, alpha=0.05) -> PairedDifference
+# fields: n, mean, sd (ddof=1), se, t, df, p_value, ci_low, ci_high, alpha, differences
+# derived: significant, favours_a, critical_t, cohens_d, verdict(a, b), summary()
+```
+
+**Invariants**
+
+- A gate passes iff `significant and favours_a`. Significance alone is not a pass — a significant
+  *loss* satisfied the old threshold by accident of sign.
+- `sd` is the **sample** sd (`ddof=1`) and `se = sd / sqrt(n)`. Both matter; see ADR-0009.
+- Degenerate input **raises**. `n < 2`, non-finite differences, and zero variance across worlds all
+  raise `ValueError`. The predecessor returned `float("inf")` on zero variance, which passed any
+  threshold — so identical worlds read as overwhelming evidence rather than as a seeding bug.
+- The name `sigma` is not offered, deliberately. It was the ambiguous label that let an effect size
+  be read as a significance level for four gates.
+- `critical_t` is a property, not the constant 2.0. At n=5 it is **2.776**; the old threshold of
+  2.0 corresponded to p = 0.116.
+
+**What it must never do.** Know anything about rupees, RTOs, orders or arms. It takes a vector of
+differences and returns a test. Every gate-specific meaning lives in the caller.
+
+## `address_gate.py` — the ADR-0007 gate, made executable
+
+Four arms over one held-out split: `none` (which is literally `models.risk.FEATURES`, so the
+baseline is not a construction built for this gate), `defect_count`, `scorer`, `oracle_flags`.
+Reports held-out AUC and decision value in net rupees, each with its paired test.
+
+`blast_radius_auc` / `blast_radius_value` are signed `oracle_flags - none`, so a positive mean is
+**what honouring ADR-0007 costs** — the price of not using the simulator's own labels.
+
+**Why it exists.** Until 2026-08-25 this gate's published numbers were string literals in `cli.py`
+that no code computed, while `artifacts.py` named that command as the thing reproducing them. See
+[ADR-0010](../adr/0010-executable-address-gate.md).
 
 ## Public contract
 

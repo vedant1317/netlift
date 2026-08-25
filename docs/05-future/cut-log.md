@@ -18,11 +18,17 @@ reconstructed at the end.
 ## Cut: address features from the risk model (P1.5, partial)
 
 - **When:** Day 8, by [ADR-0007](../02-architecture/adr/0007-drop-address-features-from-the-model.md).
-- **Why:** Failed a gate set on Day 1. +0.0016 AUC, +₹508 ± 1,931 decision value. A one-line regex
-  counting defects beat the full scorer.
+- **Why:** Failed a gate set on Day 1. Recomputed 2026-08-25
+  ([ADR-0010](../02-architecture/adr/0010-executable-address-gate.md)): +0.0025 AUC (p=0.075) and
+  +₹6,522 decision value (95% CI [−3,806, +16,850], p=0.154). Both straddle zero. The *true* defect
+  count beats the scorer's text-derived features — ADR-0007 called that "a one-line regex", which
+  overstates it.
 - **What survived:** the scorer itself, as explainability in the live queue.
+- **Actually cut on 2026-08-25, not Day 8.** The ADR said the features were removed; the code kept
+  training on all seven until ADR-0010. Honouring it cost 0.0046 AUC (p=0.007) and ₹8,331 (p=0.069).
 - **To add back:** measure the defect/RTO correlation on real returns. Above ~0.10 it pays; ours is
-  0.058. Requires superseding the ADR, not editing a tuple — enforced by a test.
+  0.0549, and the gap to 0.10 is itself significant (p<0.0001). Requires superseding the ADR, not
+  editing a tuple — enforced by a test that is now non-vacuous.
 
 ## Cut: uplift targeting (P2, not deployed)
 

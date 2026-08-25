@@ -1,10 +1,16 @@
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useApi } from "@/hooks/useApi";
-import { cn } from "@/lib/utils";
-import { Check, X } from "lucide-react";
 import { EmptyState, ErrorState, LoadingState } from "./states.jsx";
+import { comparisonsOf } from "./GateDifference.jsx";
+import GateItem from "./GateItem.jsx";
 
+/**
+ * The gates screen exists to show the failures.
+ *
+ * A gate used to be reported as a scalar against a threshold. It is an interval: each comparison
+ * is a paired t-test across independent worlds (ADR-0009), so what a reader needs to see is where
+ * the interval sits relative to zero and how few worlds are behind it.
+ */
 export default function GatesPanel() {
   const { status, data, error, retry } = useApi("/api/gates");
 
@@ -22,46 +28,34 @@ export default function GatesPanel() {
   if (status === "error") return <ErrorState error={error} retry={retry} />;
 
   const gates = data.data.gates ?? [];
-  const failed = gates.filter((g) => !g.passed).length;
+  const failed = gates.filter((g) => g.passed === false).length;
+  const plotted = gates.filter((g) => comparisonsOf(g).length > 0).length;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Every claim was given a gate before it was built</CardTitle>
         <CardDescription>
-          {gates.length} gates, {failed} failed, {failed} honoured. Two pillars are reported as
-          negative results because they did not clear a bar set before the code existed.
+          {gates.length} gates, set before the code existed. {failed} of them were falsified, and
+          every falsified gate was honoured — the feature was cut, not the gate. Two pillars are
+          reported here as negative results for exactly that reason.
         </CardDescription>
+        {plotted > 0 && (
+          <CardDescription>
+            A gate is an interval, not a threshold. Each comparison is a paired t-test on the
+            per-world difference between the two arms: the filled dot is the mean, the bar is its
+            95% confidence interval, the ticks below it are the individual worlds, and the
+            dashed line is no difference at all.
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent className="pt-0">
         {gates.length === 0 ? (
           <EmptyState message="No gates recorded." />
         ) : (
           <ul className="divide-y divide-border">
-            {gates.map((g, i) => (
-              <li
-                key={g.id}
-                className="animate-[rise_.35s_ease-out] py-4"
-                style={{ animationDelay: `${i * 45}ms` }}
-              >
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
-                  <span className="font-mono text-xs text-muted-foreground">{g.id}</span>
-                  <span className="text-sm font-medium">{g.claim}</span>
-                  <Badge className="ml-auto" variant={g.passed ? "pass" : "fail"}>
-                    {g.passed ? <Check className="size-3" aria-hidden="true" /> : <X className="size-3" aria-hidden="true" />}
-                    {g.passed ? "not falsified" : "failed"}
-                  </Badge>
-                </div>
-                <p className={cn("mt-2 text-sm leading-relaxed", g.passed ? "text-muted-foreground" : "text-foreground")}>
-                  {g.detail}
-                </p>
-                <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">
-                    {g.command}
-                  </code>
-                  <span>{g.reference}</span>
-                </p>
-              </li>
+            {gates.map((gate, i) => (
+              <GateItem key={gate.id ?? i} gate={gate} index={i} />
             ))}
           </ul>
         )}

@@ -13,7 +13,10 @@ was believed at the time is the point.
 | [0005](0005-do-not-recalibrate-report-the-decision-band.md) | Do not recalibrate; report the decision band | 28 Aug | Accepted |
 | [0006](0006-exploration-rate.md) | Exploration rate: 10%, and what it costs | 29 Aug | Accepted |
 | [0007](0007-drop-address-features-from-the-model.md) | Drop address features from the model — **gate failed** | 30 Aug | Accepted |
-| [0008](0008-uplift-fails-its-gate.md) | Uplift targeting is not deployed — **gate failed** | 1 Sep | Accepted |
+| [0008](0008-uplift-fails-its-gate.md) | Uplift targeting is not deployed — **gate failed** | 1 Sep | Accepted; diagnosis corrected by 0011 |
+| [0009](0009-paired-t-test-not-sigma.md) | Every gate is decided by a paired t-test, not "sigma" | 25 Aug | Accepted |
+| [0010](0010-executable-address-gate.md) | The address gate is executable; 0007's decision implemented, its numbers corrected | 25 Aug | Accepted |
+| [0011](0011-uplift-observability-is-not-the-binding-constraint.md) | 0008's reversal condition executed — observability is not what binds | 25 Aug | Accepted |
 
 ## The two that decided the project
 
@@ -26,6 +29,14 @@ the same day. ADR-0004 compared four calibrators and never tested the null: whet
 all helps. It doesn't. That is why the record of a wrong decision is kept rather than deleted.
 
 ## The two gates that failed
+
+> **The 25 Aug audit.** ADRs 0009–0011 come from asking whether the two failed gates failed for the
+> *right reason*. They found a mislabelled statistic deciding four gates, a decision recorded but
+> never implemented, a published table no code computed, a test that could not fail, and a reversal
+> condition that could not trigger. **ADRs 0007 and 0008 are deliberately left exactly as written**
+> — corrections live in the newer ADRs, because a corrected trail is more honest than a tidy one.
+> Any figure in this repo dated before 25 Aug that depends on `RiskModel` was computed with leaked
+> oracle features.
 
 [0007](0007-drop-address-features-from-the-model.md) and
 [0008](0008-uplift-fails-its-gate.md) record pre-registered gates that were set before the code and
