@@ -33,6 +33,14 @@ file is the mapping from claim → command. It grows as each pillar lands.
 | Full test suite (168 tests, ~7 min) | `uv run pytest` |
 | Slow tests (full-scale populations) | `uv run pytest -m slow` |
 
+> **The slow tests are not optional, and one of them is a gate.**
+> `test_f3_gate_passes_at_full_strength` is the only place F3's pre-registered verdict is actually
+> asserted. It lives here because the fast fixture runs **n=2 worlds**, where the paired-t critical
+> value is 12.71 — significance is unreachable by construction, so asserting it there would be
+> demanding what the sample cannot deliver (the old `sigma > 2.0` threshold papered over exactly
+> that). The fast suite guards direction and per-world sign; **the gate itself is only checked when
+> you run `-m slow`.** Run it before any claim about F3 goes in the pitch.
+
 ## Scheduled
 
 | What | Command | Lands |

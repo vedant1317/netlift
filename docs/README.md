@@ -33,7 +33,7 @@ Built for the **Razorpay AI Buildathon, Track 02 (Risk Manager)**. Solo build, 2
 | [HLD](02-architecture/hld.md) | Components, data flow, key sequences |
 | [LLD index](02-architecture/lld/) | Per-module contracts, invariants, edge cases |
 | [Data model](02-architecture/data-model.md) | Every table and column, and why it exists |
-| [ADRs](02-architecture/adr/README.md) | Eight decisions, incl. one superseded the same day and two failed gates |
+| [ADRs](02-architecture/adr/README.md) | Eleven decisions: one superseded the same day, two failed gates, and three from the audit that corrected the gates' own numbers |
 
 **To run it:**
 
@@ -85,3 +85,13 @@ NetLift does three things nobody in this market does:
 - **`status.md` is rewritten, never appended to.** It describes the present, not the history.
   History lives in `decisions-log.md` and `failures.md`.
 - **LLD before code.** Written afterwards, an LLD just describes whatever happened to get built.
+- **A figure in an ADR names the function that computes it.** Adopted 25 Aug, after an audit found
+  that the address gate's published table existed only as string literals in the CLI. Prose is not
+  a measurement. If it cannot be regenerated from a clean clone, it does not go in an ADR.
+- **Every assertion of an absence needs a non-vacuity companion.** The same audit found a test
+  cited in two documents as the enforcement mechanism for a decision, which asserted the
+  disjointness of two sets that were disjoint by construction and so could never fail. A green
+  test is evidence of nothing until you have seen it go red.
+- **A falsification condition must be runnable today.** ADR-0008 shipped one qualified with
+  "nothing in the current simulated world can trigger that". Made runnable, it contradicted the ADR
+  that set it. A condition nothing can satisfy is a decoration, not accountability.

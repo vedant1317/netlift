@@ -91,8 +91,9 @@ the truth.
 
 **2 · Decides in rupees, not risk tiers.** Break-even scales with order value while RTO cost stays
 flat, so break-even varies **2.6× more than risk does** — a risk threshold measures along nearly the
-wrong axis. Per-order expected value beats a *well-tuned* threshold by **₹215,337 (4.2σ)** at a 10%
-margin, and ties at 30%. NetLift is worth most to thin-margin merchants; we say so.
+wrong axis. Per-order expected value beats a *well-tuned* threshold by **₹192,562** at a 10%
+margin (95% CI [+175,615, +209,508], p<0.0001), and by ₹5,195 at 30% — a small edge against a
+₹43k ceiling. NetLift is worth most to thin-margin merchants; we say so.
 
 **3 · Reads the address.** An LLM scores free-text Indian addresses — *"nr Shiv Mandir, opp Gupta
 General Store, bldg 4, 3rd flr"* — where regex fails.
@@ -108,9 +109,9 @@ Every claim got a gate **before** the code existed. Five gates. **Two failed.**
 |---|---|---|
 | F1 | The naive metric is roughly right somewhere | not falsified — min overstatement 6.9× |
 | F2 | The estimators can't recover truth | not falsified — IPS/SNIPS/DR all cover |
-| F3 | EV doesn't beat a tuned threshold | not falsified at thin margins; ties at 30% |
-| **ADR-0002** | The address scorer improves the model | **FAILED** — +0.0016 AUC, +₹508 ± 1,931 |
-| **ADR-0008** | Uplift beats propensity targeting | **FAILED** — 4.38 vs 5.58 per ₹100 |
+| F3 | EV doesn't beat a tuned threshold | not falsified at any margin |
+| **ADR-0002** | The address scorer improves the model | **FAILED** — +₹6,522, 95% CI [−3,806, +16,850], p=0.154 |
+| **ADR-0008** | Uplift beats propensity targeting | **FAILED** — 4.36 vs 5.58 per ₹100, p<0.0001 |
 
 Both failures were honoured: address features are out of the model
 ([ADR-0007](docs/02-architecture/adr/0007-drop-address-features-from-the-model.md)), uplift is not
@@ -120,11 +121,34 @@ tests, so restoring them requires superseding an ADR rather than editing a tuple
 The plan marked P0 and P1 "never cut" and P1.5 and P2 "cuttable" on day one. **The two cuttable ones
 are exactly the two that failed.**
 
+### Then we audited whether they failed for the *right* reason
+
+A gate can fail from a bug as easily as from a null result, and a bug that produces the expected
+answer is the one nobody checks. On 25 Aug we audited the two failures and found five defects — the
+worst of them in the machinery that recorded the successes:
+
+- The statistic deciding **four gates** was an effect size thresholded as if it were significance.
+  At n=5 that threshold bought **p = 0.116** ([ADR-0009](docs/02-architecture/adr/0009-paired-t-test-not-sigma.md)).
+- **ADR-0007's decision was never implemented.** The model kept training on seven address columns —
+  six of them the simulator's own ground-truth flags, which that ADR itself calls *"unavailable in
+  reality"* ([ADR-0010](docs/02-architecture/adr/0010-executable-address-gate.md)).
+- That gate's published table was **string literals**; no code computed it. Recomputed, it disagrees.
+- The test cited as enforcing all this **could not fail** — it guarded `addr_*` while the real
+  columns were `address_*`.
+- **ADR-0008's reversal condition could not be triggered.** Made runnable, it contradicted the ADR
+  that set it: observability is *not* what binds
+  ([ADR-0011](docs/02-architecture/adr/0011-uplift-observability-is-not-the-binding-constraint.md)).
+
+Fixing the leak flipped one verdict — F3 at a 30% margin went from *tie* to *EV wins*, the effect
+getting **smaller** while its interval got 4× tighter. ADRs 0007 and 0008 are left exactly as
+written; the corrections live in the newer ones, because a corrected trail is more honest than a
+tidy one.
+
 ### And the best finding needs no machine learning
 
 Building a *fair* baseline for the uplift comparison produced this: switching confirmation contacts
-from **IVR to WhatsApp** at the same budget took propensity targeting from **₹128,425 to ₹355,139**
-— 2.8×. A merchant should do that before buying anything.
+from **IVR to WhatsApp** at the same budget took propensity targeting from **₹115,571 to ₹355,108**
+— **3.1×**. A merchant should do that before buying anything.
 
 ## Honest scope
 
